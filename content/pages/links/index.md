@@ -1,5 +1,6 @@
 ---
 title: 好友
+layout: friends
 links:
   - title: 阅千帆
     description: 阅尽千帆终执手，此心安处是吾乡

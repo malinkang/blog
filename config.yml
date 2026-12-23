@@ -1,7 +1,7 @@
 baseURL: https://malinkang.com/
-languageCode: zh-cn
+locale: zh-cn
 theme: 
-  - stack
+  - shirebook
   - gallery
   - hugo-notice
 paginate: 6
@@ -29,6 +29,8 @@ permalinks:
 
 params:
   description: 采菊东篱下，悠然见南山。
+  brandZh: "Malinkang's Blog"
+  brandEn: ""
   mainSections:
     - posts
   featuredImageField: image
