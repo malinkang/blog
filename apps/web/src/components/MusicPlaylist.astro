@@ -13,9 +13,10 @@ const hasTracks = allEntries.some((entry) => {
   <aside
     class="global-music-player"
     data-global-music-player
-    data-global-music-data-url="/notion-diary/playlist.json"
+    data-global-music-data-url="/notion-diary/music-playlist.json"
+    data-global-podcast-data-url="/notion-diary/podcast-playlist.json"
     transition:persist="global-music-player"
-    aria-label="全局音乐播放器"
+    aria-label="全局音频播放器"
   >
     <div class="global-music-player__player" data-global-music-aplayer-container>
       <audio class="global-music-player__fallback" controls preload="none">
@@ -28,10 +29,12 @@ const hasTracks = allEntries.some((entry) => {
 <script>
   import { isNotionPlaybackUrl } from '@/notion-playback'
 
+  type PlaylistSource = 'music' | 'podcast'
+
   type MusicTrack = {
     index: number
     id: string
-    source: 'music' | 'podcast'
+    source: PlaylistSource
     name: string
     artist: string
     url: string
@@ -47,7 +50,13 @@ const hasTracks = allEntries.some((entry) => {
     container?: HTMLElement
     play: () => void
     on: (event: string, callback: (...args: unknown[]) => void) => void
-    list: { switch: (index: number) => void; index?: number; audios?: Array<Record<string, unknown>> }
+    list: {
+      add: (audios: Array<Record<string, unknown>>) => void
+      clear: () => void
+      switch: (index: number) => void
+      index?: number
+      audios?: Array<Record<string, unknown>>
+    }
     options?: { audio?: Array<Record<string, unknown>> }
     events?: { trigger?: (event: string, payload?: unknown) => void }
     lrc?: { parse: (source: string) => unknown; switch?: (index: number) => void }
@@ -56,8 +65,9 @@ const hasTracks = allEntries.some((entry) => {
   type APlayerConstructor = new (options: Record<string, unknown>) => APlayerInstance
   type MusicPlayerRoot = HTMLElement & {
     __shirebookAPlayer?: APlayerInstance
-    __shirebookMusicTracks?: MusicTrack[]
-    __shirebookMusicTracksPromise?: Promise<MusicTrack[]>
+    __shirebookPlaylistSource?: PlaylistSource
+    __shirebookTracksBySource?: Partial<Record<PlaylistSource, MusicTrack[]>>
+    __shirebookTrackPromises?: Partial<Record<PlaylistSource, Promise<MusicTrack[]>>>
     __shirebookMusicMountPromise?: Promise<APlayerInstance | undefined>
   }
 
@@ -101,32 +111,55 @@ const hasTracks = allEntries.some((entry) => {
     return document.querySelector<MusicPlayerRoot>('[data-global-music-player]')
   }
 
-  function getTracks(root: MusicPlayerRoot) {
-    return root.__shirebookMusicTracks ?? []
+  function getActiveSource(root: MusicPlayerRoot): PlaylistSource {
+    return root.__shirebookPlaylistSource ?? 'music'
   }
 
-  async function loadTracks(root: MusicPlayerRoot) {
-    if (root.__shirebookMusicTracks) return root.__shirebookMusicTracks
-    if (root.__shirebookMusicTracksPromise) return root.__shirebookMusicTracksPromise
-    const url = root.dataset.globalMusicDataUrl
+  function getTracks(root: MusicPlayerRoot, source = getActiveSource(root)) {
+    return root.__shirebookTracksBySource?.[source] ?? []
+  }
+
+  function playlistDataUrl(root: MusicPlayerRoot, source: PlaylistSource) {
+    return source === 'podcast'
+      ? root.dataset.globalPodcastDataUrl
+      : root.dataset.globalMusicDataUrl
+  }
+
+  async function loadTracks(root: MusicPlayerRoot, source: PlaylistSource) {
+    const cachedTracks = root.__shirebookTracksBySource?.[source]
+    if (cachedTracks) return cachedTracks
+    const cachedPromise = root.__shirebookTrackPromises?.[source]
+    if (cachedPromise) return cachedPromise
+    const url = playlistDataUrl(root, source)
     if (!url) return []
 
-    root.__shirebookMusicTracksPromise = fetch(url)
+    root.__shirebookTrackPromises ??= {}
+    const tracksPromise = fetch(url)
       .then(async (response) => {
         if (!response.ok) throw new Error(`播放列表加载失败：${response.status}`)
         const value: unknown = await response.json()
-        root.__shirebookMusicTracks = Array.isArray(value) ? value as MusicTrack[] : []
-        return root.__shirebookMusicTracks
+        const tracks = Array.isArray(value)
+          ? (value as MusicTrack[]).filter(track => track.source === source)
+          : []
+        root.__shirebookTracksBySource ??= {}
+        root.__shirebookTracksBySource[source] = tracks
+        return tracks
       })
       .catch(() => [] as MusicTrack[])
       .finally(() => {
-        delete root.__shirebookMusicTracksPromise
+        if (root.__shirebookTrackPromises) delete root.__shirebookTrackPromises[source]
       })
-    return root.__shirebookMusicTracksPromise
+    root.__shirebookTrackPromises[source] = tracksPromise
+    return tracksPromise
   }
 
-  async function refreshTrack(root: MusicPlayerRoot, index: number, force = false) {
-    const tracks = getTracks(root)
+  async function refreshTrack(
+    root: MusicPlayerRoot,
+    source: PlaylistSource,
+    index: number,
+    force = false,
+  ) {
+    const tracks = getTracks(root, source)
     const current = tracks[index]
     if (!current?.notionPageId) return current
     if (!force) {
@@ -136,7 +169,6 @@ const hasTracks = allEntries.some((entry) => {
     }
 
     try {
-      const source = current.source === 'podcast' ? 'podcast' : 'music'
       const response = await fetch(`/api/notion/media/${encodeURIComponent(current.notionPageId)}?source=${source}`, {
         cache: force ? 'reload' : 'default',
       })
@@ -177,6 +209,28 @@ const hasTracks = allEntries.some((entry) => {
     if (player.options?.audio?.[index]) player.options.audio[index] = { ...player.options.audio[index], ...audio }
   }
 
+  function toAPlayerTrack(track: MusicTrack) {
+    return {
+      name: track.name,
+      artist: track.artist,
+      url: track.url,
+      cover: track.cover,
+      lrc: fallbackLrc(track),
+      source: track.source,
+    }
+  }
+
+  function switchPlaylist(
+    player: APlayerInstance,
+    root: MusicPlayerRoot,
+    tracks: MusicTrack[],
+    source: PlaylistSource,
+  ) {
+    root.__shirebookPlaylistSource = source
+    player.list.clear()
+    player.list.add(tracks.map(toAPlayerTrack))
+  }
+
   const LRC_CREDIT_PATTERN = /(编曲|制作人|作词|作曲|监制|人声|弦乐|吉他|和声|配唱|混音|母带|视觉|策划|营销|发行|制作统筹|录音棚|制作公司|OP\/SP|出品|著作权|未经许可|版权)/i
   const LRC_TIMESTAMP_PATTERN = /\[(\d+):(\d{2})(?:\.(\d{2,3}))?\]/g
 
@@ -215,7 +269,7 @@ const hasTracks = allEntries.some((entry) => {
     player.container?.querySelector<HTMLElement>('.aplayer-lrc')?.setAttribute('aria-label', label)
   }
 
-  async function mountGlobalPlayer() {
+  async function mountGlobalPlayer(preferredSource: PlaylistSource = 'music') {
     const root = getRoot()
     if (!root) return undefined
     if (root.dataset.aplayerReady === 'true') return root.__shirebookAPlayer
@@ -225,11 +279,17 @@ const hasTracks = allEntries.some((entry) => {
       loadAPlayerStyles()
       const container = root.querySelector<HTMLElement>('[data-global-music-aplayer-container]')
       const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
-      const tracks = await loadTracks(root)
+      let source = preferredSource
+      let tracks = await loadTracks(root, source)
+      if (tracks.length === 0) {
+        source = source === 'music' ? 'podcast' : 'music'
+        tracks = await loadTracks(root, source)
+      }
       if (!container || tracks.length === 0) return undefined
 
       try {
         const APlayer = await loadAPlayer()
+        root.__shirebookPlaylistSource = source
         const player = new APlayer({
           container,
           mini: true,
@@ -243,31 +303,26 @@ const hasTracks = allEntries.some((entry) => {
           volume: 0.7,
           mutex: true,
           lrcType: 3,
-          audio: tracks.map(track => ({
-            name: track.name,
-            artist: track.artist,
-            url: track.url,
-            cover: track.cover,
-            lrc: fallbackLrc(track),
-            source: track.source,
-          })),
+          audio: tracks.map(toAPlayerTrack),
         })
         if (player.lrc) {
-          let currentSource: MusicTrack['source'] = tracks[0]?.source ?? 'music'
-          player.lrc.parse = (source: string) => parseLrc(source, currentSource === 'podcast')
+          player.lrc.parse = (source: string) => parseLrc(source, getActiveSource(root) === 'podcast')
           if (player.lrc.switch) {
             const originalSwitch = player.lrc.switch.bind(player.lrc)
             player.lrc.switch = (index: number) => {
-              currentSource = player.list.audios?.[index]?.source === 'podcast' ? 'podcast' : 'music'
-              updateLrcLabel(player, currentSource)
+              const activeSource = player.list.audios?.[index]?.source === 'podcast' ? 'podcast' : 'music'
+              root.__shirebookPlaylistSource = activeSource
+              updateLrcLabel(player, activeSource)
               originalSwitch(index)
             }
-            originalSwitch(player.list.index ?? 0)
+            player.lrc.switch(player.list.index ?? 0)
           }
+          updateLrcLabel(player, source)
         }
         player.on('error', () => {
           const index = Number((player.list as { index?: number }).index ?? 0)
-          const tracks = getTracks(root)
+          const activeSource = getActiveSource(root)
+          const tracks = getTracks(root, activeSource)
           const current = tracks[index]
           if (current?.fallbackUrl && current.url !== current.fallbackUrl && !current.fallbackAttempted) {
             const fallbackTrack: MusicTrack = {
@@ -285,7 +340,7 @@ const hasTracks = allEntries.some((entry) => {
           }
           if (current?.fallbackAttempted) return
           const currentUrl = current?.url
-          void refreshTrack(root, index, true).then((track) => {
+          void refreshTrack(root, activeSource, index, true).then((track) => {
             if (!track) return
             const stillCurrent = Number(player.list.index ?? 0) === index
             let nextTrack = track
@@ -330,13 +385,17 @@ const hasTracks = allEntries.some((entry) => {
   async function selectTrack(id: string) {
     const root = getRoot()
     if (!root) return
-    const tracks = await loadTracks(root)
+    const source: PlaylistSource = id.startsWith('podcast:') ? 'podcast' : 'music'
+    const tracks = await loadTracks(root, source)
     const index = tracks.findIndex(track => track.id === id)
     if (index < 0) return
 
-    if (!root.__shirebookAPlayer) await mountGlobalPlayer()
+    if (!root.__shirebookAPlayer) await mountGlobalPlayer(source)
     if (root.__shirebookAPlayer) {
-      const track = await refreshTrack(root, index)
+      if (root.__shirebookPlaylistSource !== source) {
+        switchPlaylist(root.__shirebookAPlayer, root, tracks, source)
+      }
+      const track = await refreshTrack(root, source, index)
       if (track) updatePlayerTrack(root.__shirebookAPlayer, index, track)
       root.__shirebookAPlayer.list.switch(index)
       root.__shirebookAPlayer.play()

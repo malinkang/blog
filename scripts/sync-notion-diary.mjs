@@ -574,7 +574,7 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
         : isPodcast
           ? (propertyUrl ?? doubanUrl ?? notionUrl)
           : (propertyUrl ?? notionUrl)
-  const coverUrl = isPodcast ? undefined : pageCover(page, properties)
+  const coverUrl = pageCover(page, properties)
   const cover = coverUrl ? cachedCover(coverUrl, source.id, page.id) : undefined
   const audioUrl = stableAudioUrl(firstValue(properties, propertyAliases.audio))
   const lyricsUrl =
@@ -1185,7 +1185,7 @@ for (const source of config.sources) {
         }
         return {
           ...rawEntry,
-          __coverPromise: source.id !== 'podcast' && pageCover(page, page.properties ?? {})
+          __coverPromise: pageCover(page, page.properties ?? {})
             ? cachedCover(pageCover(page, page.properties ?? {}), source.id, page.id)
             : undefined,
           __lyricsPromise: lyricsPromise,

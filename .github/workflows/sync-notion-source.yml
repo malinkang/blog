@@ -19,7 +19,7 @@ jobs:
   sync:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -47,6 +47,8 @@ jobs:
           NOTION_FULL_SYNC: 'true'
           NOTION_PAGE_CONCURRENCY: '16'
           NOTION_ASSET_CONCURRENCY: '24'
+          NOTION_ASSET_TIMEOUT_MS: '60000'
+          NOTION_ASSET_RETRIES: '3'
           NOTION_RESOLVE_CONCURRENCY: '32'
           NOTION_RELATION_CONCURRENCY: '4'
           NOTION_RELATION_INTERVAL_MS: '150'

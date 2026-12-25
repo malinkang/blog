@@ -48,6 +48,7 @@ workflows can finish concurrently, `scripts/commit-notion-sync.sh` always merges
 generated source entries into the latest `origin/main` snapshot, commits, and retries the push on
 a race instead of overwriting another source's changes.
 
-Music and podcast records share the same global APlayer. Each music record keeps its cover and
-synced LRC lyrics, each podcast keeps its audio and cached transcript, and playback advances to
-the next item in the playlist.
+Music and podcast records share the same global APlayer UI but load independent playlists, so
+starting a song never mixes podcast episodes into the music queue and vice versa. Each music
+record keeps its cover and synced LRC lyrics, each podcast keeps its episode cover, audio, and
+cached transcript, and playback advances to the next item in the active playlist.

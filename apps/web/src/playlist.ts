@@ -1,6 +1,8 @@
 import { readNotionDiary } from '@/data/notion-diary'
 import { notionPlaybackUrl } from '@/notion-playback'
 
+export type GlobalPlaylistSource = 'music' | 'podcast'
+
 export type GlobalPlaylistTrack = {
   index: number
   id: string
@@ -13,23 +15,24 @@ export type GlobalPlaylistTrack = {
   notionPageId: string
 }
 
-export function getGlobalPlaylistTracks(): GlobalPlaylistTrack[] {
+export function getGlobalPlaylistTracks(source: GlobalPlaylistSource = 'music'): GlobalPlaylistTrack[] {
   const allEntries = readNotionDiary()
   const byDate = (first: (typeof allEntries)[number], second: (typeof allEntries)[number]) => {
     const dateOrder = second.date.localeCompare(first.date)
     return dateOrder || second.timestamp.localeCompare(first.timestamp)
   }
-  const musicEntries = allEntries
-    .filter((entry) => entry.source === 'music' || entry.type === 'music')
-    .sort(byDate)
-  const podcastEntries = allEntries
-    .filter((entry) => entry.source === 'podcast' || entry.type === 'podcast')
+  const sourceEntries = allEntries
+    .filter((entry) =>
+      source === 'podcast'
+        ? entry.source === 'podcast' || entry.type === 'podcast'
+        : entry.source === 'music' || entry.type === 'music',
+    )
     .sort(byDate)
 
-  return [...musicEntries, ...podcastEntries].flatMap((entry, index) => {
+  return sourceEntries.flatMap((entry, index) => {
     const track = entry.audio?.tracks?.[0]
     if (!track?.url) return []
-    const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
+    const isPodcast = source === 'podcast'
     const notionPageId =
       track.notionPageId || entry.notionPageId || entry.id.split(':').slice(1).join(':')
     return [{
