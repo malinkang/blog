@@ -569,7 +569,9 @@ const hasTracks = allEntries.some((entry) => {
   }
 
   bindGlobalPlayer()
+  document.addEventListener('astro:after-swap', loadAPlayerStyles)
   document.addEventListener('astro:page-load', () => {
+    loadAPlayerStyles()
     const root = getRoot()
     if (!root) return
     syncPlaybackTriggers(root)
