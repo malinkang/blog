@@ -1,0 +1,224 @@
+---
+import GiscusComments from '@/components/GiscusComments.astro'
+import MomentLightbox from '@/components/MomentLightbox.astro'
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+import { getPageTitle } from '@/page-cards'
+import { getPostCardPath } from '@/post-cards'
+import { countPostWords, formatPostWordCount, getMarkdownEntries, type PostEntry } from '@/utils'
+import { render } from 'astro:content'
+import { site } from '@/site-config'
+
+export async function getStaticPaths() {
+  const entries = (await getMarkdownEntries()).filter(entry => entry.data.link !== 'use')
+  const posts = entries.filter((entry): entry is PostEntry => entry.collection === 'posts')
+  const getNeighbor = (index: number) => {
+    const neighbor = posts[index]
+    return neighbor && { link: neighbor.data.link, title: neighbor.data.title }
+  }
+
+  return entries.map(entry => {
+    const index = posts.findIndex(post => post.id === entry.id)
+    return {
+      params: { slug: entry.data.link },
+      props: index === -1
+        ? { entry }
+        : { entry, newer: getNeighbor(index - 1), older: getNeighbor(index + 1) },
+    }
+  })
+}
+
+type Neighbor = { link: string; title: string }
+type Props = {
+  entry: Awaited<ReturnType<typeof getMarkdownEntries>>[number]
+  newer?: Neighbor | undefined
+  older?: Neighbor | undefined
+}
+
+const { entry, newer, older } = Astro.props as Props
+const post = entry.collection === 'posts' ? (entry as PostEntry) : null
+const article = post
+  ? { author: site.author, publishedTime: post.data.pubDate.toISOString(), telegramChannel: site.telegram || undefined }
+  : undefined
+const wordCount = post ? countPostWords(post.body ?? '') : 0
+const { Content, headings } = await render(entry)
+const hasToc = headings.length > 1
+
+function categoryFor(title: string) {
+  if (/Git|GitHub|Notion|Weread|Keep|快捷/.test(title)) return { name: '技术', color: '#a9a6cf' }
+  if (/电影|影评|纳瓦尔/.test(title)) return { name: '阅读与观影', color: '#dda3ae' }
+  return { name: '生活', color: '#8dc3ac' }
+}
+
+function tagsFor(title: string) {
+  return title.match(/Notion|GitHub|Git|微信读书|Keep|北京|电影/g) ?? []
+}
+
+const category = post ? categoryFor(post.data.title) : undefined
+const tags = post ? tagsFor(post.data.title) : []
+---
+
+<Layout
+  title={getPageTitle({ heading: entry.data.title })}
+  shareTitle={entry.data.title}
+  description={entry.data.description}
+  image={getPostCardPath(entry)}
+  markdownHref={`/${entry.data.link}.md`}
+  article={article}
+>
+  {
+    post
+      ? (
+        <SitePage>
+          <div class:list={['sb-post', { 'has-toc': hasToc }]}> 
+            <div>
+              <article class="sb-article">
+              <header class="sb-article-head">
+                <div class="sb-titleblock">
+                  <h1 class="sb-article-title">{entry.data.title}</h1>
+                </div>
+                <div class="sb-subline">
+                  <p class="sb-postmeta">
+                    {category && <a class="sb-cat" href={`/archives/?category=${encodeURIComponent(category.name)}`}><i style={`background:${category.color}`} />{category.name}</a>}
+                    {category && <span aria-hidden="true">·</span>}
+                    <span>{post.data.pubDate.toISOString().slice(0, 10).replaceAll('-', '.')} · {formatPostWordCount(wordCount)}</span>
+                  </p>
+                </div>
+              </header>
+
+              {hasToc && (
+                <details class="sb-toc-inline">
+                  <summary>目录</summary>
+                  <nav class="sb-toc" aria-label="本文目录">
+                    <ol>{headings.filter(heading => heading.depth <= 3).map(heading => <li data-toc-slug={heading.slug}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
+                  </nav>
+                </details>
+              )}
+
+              <div class="sb-prose article-content">
+                <Content />
+              </div>
+
+              <footer class="sb-post-footer sb-article-foot">
+                {tags.length > 0 && <div class="sb-article-tags"><span class="sb-article-tags-label">标签</span><div class="sb-tags">{tags.map(tag => <a href={`/archives/?tag=${encodeURIComponent(tag)}`}>{tag}</a>)}</div></div>}
+                <div class="sb-license">本文采用个人原创发布 · 如需引用，请注明文章链接。</div>
+                {(newer || older) && (
+                  <nav class="sb-post-nav" aria-label="相邻文章">
+                    {newer ? <a href={`/${newer.link}/`}><small>← 上一篇</small>{newer.title}</a> : <span />}
+                    {older ? <a class="is-next" href={`/${older.link}/`}><small>下一篇 →</small>{older.title}</a> : <span />}
+                  </nav>
+                )}
+              </footer>
+              <GiscusComments />
+              <MomentLightbox />
+              </article>
+            </div>
+
+            {hasToc && (
+              <aside class="sb-toc-rail" aria-label="本文目录">
+                <nav class="sb-toc">
+                  <p class="sb-toc-title">目录</p>
+                  <ol>{headings.filter(heading => heading.depth <= 3).map(heading => <li data-toc-slug={heading.slug}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
+                </nav>
+              </aside>
+            )}
+          </div>
+        </SitePage>
+      )
+      : (
+        <SitePage title={entry.data.title} description={entry.data.description}>
+          <article class="sb-container sb-post sb-narrow">
+            <div class="sb-prose article-content"><Content /></div>
+          </article>
+        </SitePage>
+      )
+  }
+</Layout>
+
+{hasToc && <script is:inline>
+  (() => {
+    const bootKey = '__shirebookTocBooted'
+    const cleanupKey = '__shirebookTocCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeToc = () => {
+      window[cleanupKey]?.()
+      const roots = [...document.querySelectorAll('.sb-toc')]
+      const articleHeadings = [...document.querySelectorAll('.article-content :is(h1, h2, h3)[id]')]
+      if (!roots.length || !articleHeadings.length) return
+
+      const items = roots.flatMap(root => [...root.querySelectorAll('[data-toc-slug]')])
+      const setActive = (slug) => {
+        items.forEach(item => {
+          const active = item.dataset.tocSlug === slug
+          item.classList.toggle('is-open', active)
+          item.querySelector('a')?.classList.toggle('is-active', active)
+        })
+      }
+      const observer = new IntersectionObserver(entries => {
+        const visible = entries.filter(entry => entry.isIntersecting).sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)[0]
+        if (visible?.target.id) setActive(visible.target.id)
+      }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 })
+      articleHeadings.forEach(heading => observer.observe(heading))
+      setActive(articleHeadings[0].id)
+      window[cleanupKey] = () => {
+        observer.disconnect()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeToc)
+    initializeToc()
+  })()
+</script>}
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookCodeCopyBooted'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const copyText = async (text) => {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        return
+      }
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.setAttribute('readonly', '')
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.append(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      textarea.remove()
+    }
+
+    const initializeCodeCopy = () => {
+      document.querySelectorAll('.article-content pre').forEach(pre => {
+        if (pre.querySelector('.sb-code-copy')) return
+        const code = pre.querySelector('code')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'sb-code-copy'
+        button.textContent = '复制'
+        button.setAttribute('aria-label', '复制代码')
+        button.addEventListener('click', async () => {
+          try {
+            await copyText(code?.textContent ?? '')
+            button.textContent = '已复制'
+            window.setTimeout(() => { button.textContent = '复制' }, 1400)
+          } catch {
+            button.textContent = '失败'
+            window.setTimeout(() => { button.textContent = '复制' }, 1400)
+          }
+        })
+        pre.append(button)
+      })
+    }
+
+    document.addEventListener('astro:page-load', initializeCodeCopy)
+    initializeCodeCopy()
+  })()
+</script>

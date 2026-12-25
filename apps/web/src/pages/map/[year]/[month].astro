@@ -1,0 +1,21 @@
+---
+import CalendarMap from '@/components/CalendarMap.astro'
+import { readNotionDiary } from '@/data/notion-diary'
+import { getMapMonthKeys, getMapMoments } from '@/moments'
+
+// The map narrowed to a month with Moments: its places and trips, and its Moments.
+export async function getStaticPaths() {
+  const moments = await getMapMoments()
+  const notionMonths = readNotionDiary().map(entry => entry.date.slice(0, 7))
+  const monthKeys = [...new Set([...getMapMonthKeys(moments), ...notionMonths])].sort()
+
+  return monthKeys.map(key => ({
+    params: { month: key.slice(5, 7), year: key.slice(0, 4) },
+    props: { month: Number.parseInt(key.slice(5, 7), 10), year: Number.parseInt(key.slice(0, 4), 10) },
+  }))
+}
+
+const { month, year } = Astro.props
+---
+
+<CalendarMap period={{ month, year }} />

@@ -1,0 +1,188 @@
+package cc.hyoban.moments.ui.onboarding
+
+import cc.hyoban.moments.footprints.FootprintNeeds
+import cc.hyoban.moments.res.*
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import cc.hyoban.moments.PhoneContainer
+import cc.hyoban.moments.plugins.PhoneNeed
+import cc.hyoban.moments.footprints.BackgroundAllowances
+import cc.hyoban.moments.footprints.RecordingService
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Button
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.SegmentedListItem
+import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.TextButton
+import cc.hyoban.moments.ui.settings.Segment
+import cc.hyoban.moments.ui.settings.SegmentedGroup
+import cc.hyoban.moments.ui.settings.segmentColors
+import cc.hyoban.moments.ui.theme.Space
+import cc.hyoban.moments.ui.theme.tokens
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import android.util.Log
+import cc.hyoban.moments.ui.design.ListItemShapes
+
+/** 初次打开's footprints step on the phone, and the background step it may lead to. */
+@Composable
+fun PhoneOnboardingFootprints(container: PhoneContainer, onBack: () -> Unit, onDone: () -> Unit) {
+    var background by rememberSaveable { mutableStateOf(false) }
+    if (background) {
+        BackHandler { background = false }
+        Background({ background = false }, onDone)
+    } else {
+        Footprints(container, onBack, onBackground = { background = true }, onDone = onDone)
+    }
+}
+
+@Composable
+internal fun Footprints(container: PhoneContainer, onBack: () -> Unit, onBackground: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (!FootprintNeeds.location.given(context)) return@rememberLauncherForActivityResult onDone()
+        container.scope.launch {
+            try { RecordingService.control(context, "daily_on") }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.w("Footprints", "Could not start recording", e) }
+        }
+        if (FootprintNeeds.background.given(context)) onDone() else onBackground()
+    }
+    StepPage(stringResource(Res.string.onboarding_footprints), onBack, subtitle = stringResource(Res.string.onboarding_footprints_line), actions = {
+        Button(
+            onClick = {
+                permissions.launch(FootprintNeeds.location.permissions + FootprintNeeds.notifications.permissions)
+            },
+            modifier = Modifier.fillMaxWidth().testTag("onboarding_footprints_on"),
+        ) { Text(stringResource(Res.string.onboarding_fp_on)) }
+        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth().testTag("onboarding_later")) { Text(stringResource(Res.string.onboarding_later)) }
+    }) {
+        Fact(AppIcons.Shield, stringResource(Res.string.onboarding_fp_local))
+        Fact(AppIcons.Eye, stringResource(Res.string.onboarding_fp_public))
+        Fact(AppIcons.Bell, stringResource(Res.string.onboarding_fp_notification))
+    }
+}
+
+@Composable
+private fun Fact(icon: ImageVector, text: String) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.gutter, vertical = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.l),
+    ) {
+        Icon(icon, contentDescription = null, tint = tokens.tx2)
+        Text(text, style = AppTheme.typography.body)
+    }
+}
+
+/** Footprints given location only while the app is used: what that leaves, and the way to the system's settings. */
+@Composable
+internal fun Background(onBack: () -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    var background by remember { mutableStateOf(FootprintNeeds.background.given(context)) }
+    var notifying by remember { mutableStateOf(FootprintNeeds.notifications.given(context)) }
+    var live by remember { mutableStateOf(FootprintNeeds.live.given(context)) }
+    var battery by remember { mutableStateOf(FootprintNeeds.battery.given(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        background = FootprintNeeds.background.given(context)
+        notifying = FootprintNeeds.notifications.given(context)
+        live = FootprintNeeds.live.given(context)
+        battery = FootprintNeeds.battery.given(context)
+    }
+    StepPage(stringResource(Res.string.onboarding_footprints), onBack, actions = {
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().testTag("onboarding_done")) { Text(stringResource(Res.string.onboarding_done)) }
+    }) {
+        val rows = buildList<Segment> {
+            add { shapes ->
+                SegmentedListItem(
+                    onClick = { FootprintNeeds.background.open(context) },
+                    shapes = shapes,
+                    colors = segmentColors(),
+                    leadingContent = {
+                        Icon(if (background) AppIcons.Check else AppIcons.Alert, contentDescription = if (background) stringResource(Res.string.onboarding_allowed) else null, tint = if (background) tokens.accent else tokens.danger)
+                    },
+                    // Allowed, the check says so.
+                    supportingContent = if (background) null else { { Text(stringResource(Res.string.onboarding_background_note)) } },
+                    trailingContent = { Icon(AppIcons.External, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    modifier = Modifier.testTag("onboarding_background"),
+                ) { Text(stringResource(if (background) Res.string.footprints_needs_location else Res.string.onboarding_background)) }
+            }
+            add { shapes ->
+                SegmentedListItem(
+                    onClick = {
+                        if (!notifying) FootprintNeeds.notifications.open(context)
+                    },
+                    shapes = shapes,
+                    colors = segmentColors(),
+                    leadingContent = { Icon(AppIcons.Bell, contentDescription = null) },
+                    supportingContent = if (notifying) null else { { Text(stringResource(Res.string.onboarding_notifications_off)) } },
+                    trailingContent = {
+                        if (notifying) Icon(AppIcons.Check, contentDescription = stringResource(Res.string.onboarding_allowed), tint = tokens.accent)
+                        else Icon(AppIcons.External, contentDescription = null, modifier = Modifier.size(20.dp))
+                    },
+                ) { Text(stringResource(Res.string.onboarding_notifications)) }
+            }
+            if (Build.VERSION.SDK_INT >= 36 && notifying) add { shapes ->
+                AllowanceRow(FootprintNeeds.live, live, shapes, "onboarding_live")
+            }
+            add { shapes ->
+                AllowanceRow(FootprintNeeds.battery, battery, shapes, "onboarding_battery")
+            }
+            if (BackgroundAllowances.autoStartSettings) add { shapes ->
+                SegmentedListItem(
+                    onClick = { BackgroundAllowances.openAutoStart(context) },
+                    shapes = shapes,
+                    colors = segmentColors(),
+                    leadingContent = { Icon(AppIcons.Refresh, contentDescription = null) },
+                    supportingContent = { Text(stringResource(Res.string.footprints_auto_start_path)) },
+                    trailingContent = { Icon(AppIcons.External, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    modifier = Modifier.testTag("onboarding_auto_start"),
+                ) { Text(stringResource(Res.string.footprints_auto_start)) }
+            }
+        }
+        SegmentedGroup(null, null, rows)
+    }
+}
+
+/** A system allowance on the footprints' last step, as the footprints declare it: allowed, it is checked and does nothing; otherwise it opens the system's settings. */
+@Composable
+private fun AllowanceRow(need: PhoneNeed, allowed: Boolean, shapes: ListItemShapes, tag: String) {
+    val context = LocalContext.current
+    SegmentedListItem(
+        onClick = { if (!allowed) need.open(context) },
+        shapes = shapes,
+        colors = segmentColors(),
+        leadingContent = { Icon(need.icon, contentDescription = null) },
+        supportingContent = if (allowed) null else { { Text(stringResource(checkNotNull(need.why))) } },
+        trailingContent = {
+            if (allowed) Icon(AppIcons.Check, contentDescription = stringResource(Res.string.onboarding_allowed), tint = tokens.accent)
+            else Icon(AppIcons.External, contentDescription = null, modifier = Modifier.size(20.dp))
+        },
+        modifier = Modifier.testTag(tag),
+    ) { Text(stringResource(need.title)) }
+}

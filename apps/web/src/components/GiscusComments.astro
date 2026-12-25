@@ -1,0 +1,107 @@
+---
+import siteConfig from '../../../../site.config.json' with { type: 'json' }
+
+const comments = siteConfig.comments
+const giscus = comments?.giscus
+---
+
+{comments?.enabled && comments.provider === 'giscus' && giscus && (
+  <section
+    class="sb-giscus tk-card"
+    aria-label="评论区"
+    data-giscus-card
+    data-repo={giscus.repo}
+    data-repo-id={giscus.repoId}
+    data-category={giscus.category}
+    data-category-id={giscus.categoryId}
+    data-mapping={giscus.mapping}
+    data-strict={giscus.strict}
+    data-reactions-enabled={giscus.reactionsEnabled}
+    data-emit-metadata={giscus.emitMetadata}
+    data-input-position={giscus.inputPosition}
+    data-theme={giscus.theme}
+    data-lang={giscus.lang}
+    data-loading={giscus.loading}
+  >
+    <h2 class="tk-heading">留言与讨论</h2>
+    <div class="sb-giscus-body" data-giscus-body>
+      <p class="sb-giscus-status" data-giscus-status>正在加载评论…</p>
+    </div>
+  </section>
+)}
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookGiscusBooted'
+    const cleanupKey = '__shirebookGiscusCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeGiscus = () => {
+      window[cleanupKey]?.()
+      const observers = []
+      const timers = []
+
+      document.querySelectorAll('[data-giscus-card]').forEach(card => {
+        const body = card.querySelector('[data-giscus-body]')
+        const status = card.querySelector('[data-giscus-status]')
+        if (!body) return
+
+        body.replaceChildren(status ?? document.createElement('p'))
+        card.classList.remove('is-ready', 'is-error')
+
+        const script = document.createElement('script')
+        script.src = 'https://giscus.app/client.js'
+        script.async = true
+        script.crossOrigin = 'anonymous'
+
+        const attributes = {
+          'data-repo': card.dataset.repo,
+          'data-repo-id': card.dataset.repoId,
+          'data-category': card.dataset.category,
+          'data-category-id': card.dataset.categoryId,
+          'data-mapping': card.dataset.mapping,
+          'data-strict': card.dataset.strict,
+          'data-reactions-enabled': card.dataset.reactionsEnabled,
+          'data-emit-metadata': card.dataset.emitMetadata,
+          'data-input-position': card.dataset.inputPosition,
+          'data-theme': card.dataset.theme,
+          'data-lang': card.dataset.lang,
+          'data-loading': card.dataset.loading,
+        }
+        Object.entries(attributes).forEach(([name, value]) => {
+          if (value !== undefined) script.setAttribute(name, value)
+        })
+
+        const observer = new MutationObserver(() => {
+          if (!body.querySelector('iframe.giscus-frame')) return
+          card.classList.add('is-ready')
+          status?.remove()
+          observer.disconnect()
+        })
+        observer.observe(body, { childList: true, subtree: true })
+        observers.push(observer)
+        body.append(script)
+
+        const timer = window.setTimeout(() => {
+          if (body.querySelector('iframe.giscus-frame')) return
+          card.classList.add('is-error')
+          if (status) status.textContent = '评论暂时无法加载，请刷新重试。'
+          observer.disconnect()
+        }, 7000)
+        timers.push(timer)
+      })
+
+      window[cleanupKey] = () => {
+        observers.forEach(observer => observer.disconnect())
+        timers.forEach(timer => window.clearTimeout(timer))
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeGiscus)
+    document.addEventListener('astro:before-swap', () => window[cleanupKey]?.())
+    initializeGiscus()
+  })()
+</script>
+

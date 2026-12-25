@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The cat, white with a grey cap split by a white blaze, peeking in from the lower left
+     as Shizuku's does, large enough that its cheek fills the corner the mask cuts. Kept to flat shapes
+     (dark eyes with one highlight, a nose) so it sits with the other icons at launcher size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="34"
+        android:pivotY="78"
+        android:rotation="-8"
+        android:scaleX="1.18"
+        android:scaleY="1.18"
+        android:translateX="13"
+        android:translateY="-10">
+        <group>
+            <clip-path android:pathData="M4,80C4,64 17,56 34,56C51,56 64,64 64,80C64,94 51,102 34,102C17,102 4,94 4,80zM7.5,69C7,61 8.5,55 11.5,53C13.5,51.8 17,52.5 25,58.5zM43,58.5C51,52.5 54.5,51.8 56.5,53C59.5,55 61,61 60.5,69z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M0,40H70V110H0z" />
+            <path
+                android:fillColor="#5A5F66"
+                android:pathData="M0,40H29.5C29.5,52 28.5,60 26,66.5C21,68.8 13,69.2 6,68.3L0,67z" />
+            <path
+                android:fillColor="#5A5F66"
+                android:pathData="M35,40H70V84C63,86.5 56,88 50,87.5C43,87 37.5,83 37,76C36.6,66 36.5,52 35,40z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M43,58.5C51,52.5 54.5,51.8 56.5,53C59.5,55 61,61 60.5,69z" />
+        </group>
+        <path
+            android:fillColor="#231F1C"
+            android:pathData="M14.1,77.7a7.6,7.6 0,1 1,15.2,0a7.6,7.6 0,1 1,-15.2,0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M21.8,74.6a2.7,2.7 0,1 1,5.4,0a2.7,2.7 0,1 1,-5.4,0z" />
+        <path
+            android:fillColor="#231F1C"
+            android:pathData="M39.1,76.7a7.6,7.6 0,1 1,15.2,0a7.6,7.6 0,1 1,-15.2,0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M46.8,73.6a2.7,2.7 0,1 1,5.4,0a2.7,2.7 0,1 1,-5.4,0z" />
+        <path
+            android:fillColor="#F2A0AA"
+            android:pathData="M31.8,85.4Q34,84.6 36.2,85.4Q36.7,85.7 36.3,86.2L34.6,87.9Q34,88.4 33.4,87.9L31.7,86.2Q31.3,85.7 31.8,85.4z" />
+    </group>
+</vector>

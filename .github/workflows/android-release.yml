@@ -1,0 +1,94 @@
+name: Android release
+
+# Pushing a tag `android-v1.2.3` builds the app at that version, signed with the release key,
+# and puts the APK in a GitHub release of the same name, with the version's notes from
+# apps/android/CHANGELOG.md and GitHub's link to the changes since the last one. The app finds its updates by that tag and
+# the APK's name, `here-1.2.3.apk`, so keep both. Tests aren't run again here: the release waits for
+# the commit's Verify run on `main` and publishes only if its `android` job passed.
+on:
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v7
+      # The release's body is this version's section of CHANGELOG.md, from its `## 1.2.3` heading
+      # to the next version's. A tag without one fails here, before anything is built.
+      - name: Read the release notes
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          awk -v heading="## $version" '$0 == heading { on = 1; next } on && /^## / { exit } on' \
+            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::apps/android/CHANGELOG.md has no '## $version' section"
+            exit 1
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Prepare MapLibre Maven repositories
+        env:
+          MAPLIBRE_MAVEN_ROOT: ${{ runner.temp }}/maplibre-maven
+        run: |
+          ./scripts/prepare-maplibre-maven.sh
+          echo "MAPLIBRE_COMPOSE_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/compose" >> "$GITHUB_ENV"
+          echo "MAPLIBRE_NATIVE_FFI_REPOSITORY=$MAPLIBRE_MAVEN_ROOT/native-ffi" >> "$GITHUB_ENV"
+      - name: Restore the release key
+        env:
+          ANDROID_RELEASE_KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
+        run: |
+          if [ -z "$ANDROID_RELEASE_KEYSTORE" ]; then
+            echo "::error::ANDROID_RELEASE_KEYSTORE is not set"
+            exit 1
+          fi
+          echo "$ANDROID_RELEASE_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: Build the release
+        env:
+          ANDROID_RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          # R8 runs inside Gradle and is the slowest task. The runner has 16 GB, and Kotlin's daemon
+          # takes the same heap setting.
+          ./gradlew :app:assembleRelease -PappVersion="$version" --no-daemon \
+            -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/here-$version.apk"
+      - name: Wait for the commit's Verify run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_id=$(gh run list --workflow verify.yml --event push --commit "$GITHUB_SHA" \
+            --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run_id" ]; then
+            echo "::error::No Verify run for $GITHUB_SHA; tag a commit that was pushed to main"
+            exit 1
+          fi
+          gh run watch "$run_id" --interval 15 > /dev/null || true
+          conclusion=$(gh run view "$run_id" --json jobs \
+            --jq '.jobs[] | select(.name == "android") | .conclusion')
+          if [ "$conclusion" != success ]; then
+            echo "::error::Verify's android job for $GITHUB_SHA is '${conclusion:-missing}'"
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/here-$version.apk" \
+            --title "Here $version" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

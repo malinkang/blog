@@ -1,0 +1,78 @@
+---
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+
+const friends = [
+  {
+    name: 'Malinkang',
+    href: 'https://malinkang.com/',
+    initial: 'M',
+    avatar: '/site/avatar-cropped.png',
+    description: '写代码、做产品，也记录生活和旅途。',
+    note: '本站的另一处入口。',
+  },
+  {
+    name: '第三夏尔',
+    href: 'https://thirdshire.com/',
+    initial: '第',
+    description: '认真生活，积极摸鱼。',
+    note: '这套 Shirebook 视觉语言的参考来源。',
+  },
+  {
+    name: 'Hyoban',
+    href: 'https://hyoban.cc/',
+    initial: 'H',
+    description: '记录生活、旅途与地图。',
+    note: '旅程地图功能的参考站点。',
+  },
+]
+---
+
+<Layout title="友链 · Malinkang" description="交换链接的朋友们。">
+  <SitePage>
+    <div class="sb-container sb-narrow sb-friends-page">
+      <header class="sb-article-head">
+        <h1 class="sb-article-title">友链</h1>
+      </header>
+
+      <div class="sb-prose article-content sb-friends-intro">
+        <h3 id="lets-make-blogging-great-again">Let's make blogging great again~</h3>
+        <p>欢迎在博客评论区或访客留言簿交换友链。留言时可以附上博客名称、简介、网址和头像。</p>
+        <blockquote>
+          <p>
+            博客名称：Malinkang<br />
+            博客简介：写代码、做产品，也记录生活和旅途。<br />
+            博客网址：<a href="https://malinkang.com/">https://malinkang.com</a>
+          </p>
+        </blockquote>
+        <p>我会定期检查链接状态。如果博客暂时停更，友链会保留在冷冻休眠舱里，等你回来。</p>
+      </div>
+
+      <section class="sb-friends" aria-labelledby="sb-friends-heading">
+        <h2 class="sb-friends-head" id="sb-friends-heading">友链</h2>
+        <ul class="sb-friends-grid">
+          {friends.map(friend => (
+            <li class="sb-friend">
+              <a class="sb-friend-link" href={friend.href} target="_blank" rel="noopener">
+                <span class="sb-friend-avatar" data-initial={friend.initial}>
+                  {friend.avatar && <img src={friend.avatar} width="48" height="48" loading="lazy" decoding="async" alt="" />}
+                </span>
+                <span class="sb-friend-name">{friend.name}</span>
+              </a>
+              <div class="sb-friend-card" role="tooltip">
+                <p class="sb-friend-title">{friend.name}</p>
+                <p class="sb-friend-desc">{friend.description}</p>
+                <p class="sb-friend-note">{friend.note}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <details class="sb-frozen">
+        <summary>冷冻休眠舱</summary>
+        <p class="sb-frozen-list">目前没有暂时停更的友链。</p>
+      </details>
+    </div>
+  </SitePage>
+</Layout>

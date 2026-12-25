@@ -1,0 +1,41 @@
+{
+  "uid": "01KW3HJCY0R4T5A8Q1PBAST3NB",
+  "at": "2026-06-27T11:22:00+08:00",
+  "place": "changli-station",
+  "reachedBy": "train",
+  "order": 2,
+  "parts": {
+    "checkin": {
+      "v": 1,
+      "venue": "昌黎站",
+      "source": {
+        "app": "phone"
+      }
+    },
+    "transit": {
+      "v": 1,
+      "number": "T5601",
+      "operator": "中国铁路",
+      "departs": "2026-06-27T08:48:00+08:00",
+      "arrives": "2026-06-27T11:22:00+08:00",
+      "distanceKm": 235,
+      "via": [
+        {
+          "name": "唐山北",
+          "latitude": 39.8149,
+          "longitude": 118.113
+        },
+        {
+          "name": "滦县",
+          "latitude": 39.7575,
+          "longitude": 118.6998
+        }
+      ]
+    }
+  },
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

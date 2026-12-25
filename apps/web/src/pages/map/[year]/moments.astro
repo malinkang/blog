@@ -1,0 +1,23 @@
+---
+import MapMoments from '@/components/MapMoments.astro'
+import { readNotionDiary } from '@/data/notion-diary'
+import { getMapRecords, getMapYears, getMapMoments } from '@/moments'
+
+// A year's Moments and check-ins for the list beside the map: an HTML fragment the map fetches when
+// the year is picked there.
+export const partial = true
+
+export async function getStaticPaths() {
+  const moments = await getMapMoments()
+
+  return getMapYears(moments).map(year => ({
+    params: { year: String(year) },
+    props: { moments: getMapRecords(moments).filter(record => record.dateKey.startsWith(`${year}-`)), year },
+  }))
+}
+
+const { moments, year } = Astro.props
+const notionEntries = readNotionDiary().filter(entry => entry.date.startsWith(`${year}-`))
+---
+
+<MapMoments moments={moments} notionEntries={notionEntries} year={year} />

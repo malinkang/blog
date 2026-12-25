@@ -1,0 +1,2128 @@
+/* Styles for everything the map client and the trip player put on the page: the
+   markers, popups, labels, cards and controls. The page's own layout is the site's (see
+   README). The theme comes from the --color-bg, --color-border, --color-inline,
+   --color-tx, --color-tx-2 and --color-tx-3 custom properties of the page, and the
+   numbers from --font-mono when the page sets it. */
+/* In a cascade layer, so the page's own styles (utilities in Tailwind's layers included)
+   win over mapbox-gl's, such as the `position: relative` it puts on the map's container. */
+@import 'mapbox-gl/dist/mapbox-gl.css' layer(components);
+@import '@hyoban/drawer/styles.css';
+
+/* The cards and the mosaic adapt to the page's width, not the viewport's. */
+.trip-map-page {
+  container-type: inline-size;
+}
+
+/* The map fills its container, whatever mapbox-gl sets on it. */
+[data-trip-map-canvas] {
+  position: absolute;
+  inset: 0;
+  /* Nothing scrolls here: this hands the safe area to the scripts in pixels, which can't
+     read env() themselves (see safe-area.ts). */
+  scroll-padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* The map's logo and attribution clear of the notch and the home indicator, where the
+   page is drawn under them (viewport-fit=cover); 0 elsewhere. */
+.trip-map-page :is(.mapboxgl-ctrl-top-left, .mapboxgl-ctrl-top-right) {
+  top: env(safe-area-inset-top);
+}
+
+.trip-map-page :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+  bottom: env(safe-area-inset-bottom);
+}
+
+.trip-map-page :is(.mapboxgl-ctrl-top-left, .mapboxgl-ctrl-bottom-left) {
+  left: env(safe-area-inset-left);
+}
+
+.trip-map-page :is(.mapboxgl-ctrl-top-right, .mapboxgl-ctrl-bottom-right) {
+  right: env(safe-area-inset-right);
+}
+
+/* A picture of the map's first view, over the canvas until the map has loaded. */
+[data-trip-map-placeholder] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s 0.4s;
+}
+
+/* Soft, as the picture is coarser than the map and labelled in the style's own language. */
+[data-trip-map-placeholder] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(3px);
+}
+
+/* Scaled and placed by the page to the view the map opens on. */
+[data-trip-map-placeholder][data-trip-map-placed] img {
+  position: absolute;
+  max-width: none;
+}
+
+[data-trip-map-placeholder][data-trip-map-loaded] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-trip-map-placeholder] {
+    transition: none;
+  }
+}
+
+/* An inline icon, the size of the text around it (see icons.ts). */
+.trip-map-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+/* Kept for screen readers only, like the trip card's header while a stop's card is up. */
+.trip-map-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* A place's pin, drawn as the Mac app's MapKit draws them: a button no bigger than the
+   pin, so it doesn't cover the pins beside it. */
+.trip-map-marker,
+.trip-map-cluster {
+  display: block;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.trip-map-marker:focus-visible,
+.trip-map-cluster:focus-visible {
+  outline: none;
+}
+
+/* A stack sits over the pile, centred on where its places gather. */
+.trip-map-cluster {
+  z-index: var(--pin-z, 0);
+}
+
+/* A place's pin is a point on its place, its pin laid around it: a photo centred on it, a
+   balloon's tail on it. Crowded, the pins pile up there, the busiest on top. */
+.trip-map-marker {
+  z-index: var(--pin-z, 0);
+  width: 0;
+  height: 0;
+}
+
+.trip-map-marker > :is(.trip-map-pin-photo, .trip-map-pin-balloon) {
+  position: absolute;
+}
+
+.trip-map-marker > .trip-map-pin-photo {
+  top: -1.0625rem;
+  left: -1.0625rem;
+}
+
+.trip-map-marker > .trip-map-pin-balloon {
+  bottom: 0.375rem;
+  left: -0.875rem;
+  margin-bottom: 0;
+}
+
+.trip-map-marker > span:not(.trip-map-pin-label),
+.trip-map-cluster > span {
+  transition:
+    opacity 200ms,
+    visibility 200ms,
+    transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 160ms ease-in-out;
+}
+
+/* The newest photo taken there, framed in white, its year's dot at the corner. */
+.trip-map-pin-photo {
+  position: relative;
+  display: block;
+  width: 2.125rem;
+  height: 2.125rem;
+  background: #fff;
+  border: 2px solid #fff;
+  border-radius: 0.625rem;
+  box-shadow:
+    0 0.0625rem 0.375rem rgb(0 0 0 / 0.3),
+    0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+
+.trip-map-pin-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--marker-color);
+  border-radius: 0.5rem;
+}
+
+.trip-map-pin-photo__year {
+  position: absolute;
+  right: -0.3125rem;
+  bottom: -0.3125rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--marker-color);
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0 0.125rem rgb(0 0 0 / 0.25);
+}
+
+/* A balloon in its year's colour with its kind's icon, its tail's tip on the place. */
+.trip-map-pin-balloon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.375rem;
+  color: #fff;
+  background: var(--marker-color);
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  box-shadow:
+    0 0.0625rem 0.375rem rgb(0 0 0 / 0.3),
+    0 0 0 0.5px rgb(0 0 0 / 0.12);
+  transform-origin: 50% calc(100% + 0.375rem);
+}
+
+.trip-map-pin-balloon::after {
+  position: absolute;
+  top: calc(100% - 0.1875rem);
+  left: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  content: '';
+  background: var(--marker-color);
+  border-right: 1.5px solid #fff;
+  border-bottom: 1.5px solid #fff;
+  border-bottom-right-radius: 0.125rem;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.trip-map-pin-balloon svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* A balloon's name under its tail, where it clears the other pins. */
+.trip-map-pin-label {
+  position: absolute;
+  top: calc(100% + 0.125rem);
+  left: 50%;
+  max-width: 8rem;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 0.875rem;
+  color: var(--color-tx);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow:
+    0 0 2px var(--color-bg),
+    0 0 2px var(--color-bg),
+    0 0 3px var(--color-bg);
+  transform: translateX(-50%);
+}
+
+/* A Moment or check-in in a place's drawer outside the period picked. */
+[data-trip-map-date][hidden] {
+  display: none;
+}
+
+.trip-map-pin-label[hidden] {
+  display: none;
+}
+
+/* A stack of places: its busiest places' prints, each in its white frame and shadow, the
+   two behind tilted out to either side so their photos show past the one on top. */
+.trip-map-pin-stack {
+  position: relative;
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.trip-map-pin-stack > .trip-map-pin-photo {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.trip-map-pin-stack > .trip-map-pin-photo:nth-last-child(3) {
+  transform: translate(0.5625rem, -0.1875rem) rotate(10deg) scale(0.86);
+}
+
+.trip-map-pin-stack > .trip-map-pin-photo:nth-last-child(2) {
+  transform: translate(-0.5rem, -0.125rem) rotate(-9deg) scale(0.9);
+}
+
+/* A stack of places without photos: their balloons' heads, piled the same way. */
+.trip-map-pin-stack > .trip-map-pin-disc {
+  position: absolute;
+  inset: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--marker-color);
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  box-shadow:
+    0 0.0625rem 0.375rem rgb(0 0 0 / 0.3),
+    0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+
+.trip-map-pin-stack > .trip-map-pin-disc:nth-last-child(3) {
+  transform: translate(0.5625rem, -0.1875rem) scale(0.86);
+}
+
+.trip-map-pin-stack > .trip-map-pin-disc:nth-last-child(2) {
+  transform: translate(-0.5rem, -0.125rem) scale(0.9);
+}
+
+.trip-map-pin-disc svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.trip-map-pin-photo__face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--marker-color);
+  border-radius: 0.5rem;
+}
+
+/* How many Moments a stack holds, at its top right. */
+.trip-map-pin-count {
+  position: absolute;
+  top: -0.75rem;
+  right: -0.875rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.25rem;
+  font-family: var(
+    --font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    'Courier New',
+    monospace
+  );
+  font-size: 0.5625rem;
+  font-weight: 600;
+  line-height: calc(1rem - 3px);
+  color: #fff;
+  text-align: center;
+  background: var(--marker-color);
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0.0625rem 0.25rem rgb(0 0 0 / 0.25);
+}
+
+.trip-map-marker:is(:hover, :focus-visible) .trip-map-pin-photo,
+.trip-map-cluster:is(:hover, :focus-visible) > span {
+  transform: scale(1.12);
+}
+
+.trip-map-marker:is(:hover, :focus-visible) .trip-map-pin-balloon {
+  transform: scale(1.15);
+}
+
+/* A place outside the year or month picked, stepping back to a small gray dot rather than
+   leaving, so the period is seen among every place. */
+.trip-map-dim-place {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  pointer-events: none;
+  background: var(--color-tx-3);
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0 0.125rem rgb(0 0 0 / 0.25);
+  opacity: 0.8;
+}
+
+/* The dot that keeps a place's very spot while its open pin floats above it. */
+.trip-map-pin-anchor {
+  position: absolute;
+  left: 50%;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--marker-color);
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0 0.1875rem rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.4);
+}
+
+/* Gone at once as the pin comes down, as MapKit drops its dot first. */
+.trip-map-marker > span.trip-map-pin-anchor {
+  transition-duration: 80ms;
+}
+
+/* On the place itself. */
+.trip-map-marker > .trip-map-pin-anchor {
+  top: 0;
+}
+
+/* A photo's tail, shown once it lifts off its place: a corner of its frame, shadowed like
+   it so it holds up on a pale map, pointing down at the dot on the spot. */
+.trip-map-marker .trip-map-pin-photo::after {
+  position: absolute;
+  top: calc(100% + 0.125rem);
+  left: 50%;
+  /* Under the photo, so only its point shows below the frame. */
+  z-index: -1;
+  width: 0.5rem;
+  height: 0.5rem;
+  content: '';
+  background: #fff;
+  border-bottom-right-radius: 0.125rem;
+  box-shadow: 0.0625rem 0.0625rem 0.125rem rgb(0 0 0 / 0.25);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition: opacity 160ms;
+}
+
+.trip-map-pin-photo__year {
+  transition: opacity 160ms;
+}
+
+/* Lifted, the photo leaves its year's colour to the dot on the spot. */
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-photo__year {
+  opacity: 0;
+}
+
+/* The open place's pin lifts off it, larger, as MapKit lifts a selected one: its tail
+   stops short of a dot left on the spot, and its name hangs in bold under the dot. */
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-photo {
+  transform: translateY(calc(-50% - 1.125rem)) scale(1.8);
+  transform-origin: 50% 100%;
+}
+
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-photo::after {
+  opacity: 1;
+}
+
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-balloon {
+  transform: translateY(-0.5625rem) scale(1.7);
+}
+
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-anchor {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  transition-duration: 220ms;
+  transition-delay: 60ms;
+}
+
+.trip-map-pin-label--open {
+  display: none;
+}
+
+/* Two lines at most, as MapKit wraps a selected name rather than cutting it. */
+.trip-map-marker[aria-pressed='true'] :is(.trip-map-pin-label, .trip-map-pin-label[hidden]) {
+  display: -webkit-box;
+  width: max-content;
+  max-width: 8rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Under the dot. */
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-label {
+  top: calc(100% + 0.375rem);
+}
+
+.trip-map-marker[aria-pressed='true'] .trip-map-pin-label--open {
+  top: calc(50% + 0.5rem);
+}
+
+.trip-map-marker:focus-visible :is(.trip-map-pin-photo, .trip-map-pin-balloon),
+.trip-map-cluster:focus-visible .trip-map-pin-stack > :last-child {
+  box-shadow:
+    0 0.0625rem 0.375rem rgb(0 0 0 / 0.3),
+    0 0 0 2px var(--color-tx);
+}
+
+/* A place's years in its drawer's line of totals, each narrowing the map to it. */
+.trip-map-drawer__year {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.trip-map-drawer__year:hover {
+  color: var(--color-tx);
+}
+
+/* The drawer's word while a place's Moments load, or when they couldn't. */
+.trip-map-drawer__message {
+  padding-top: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-tx-3);
+}
+
+/* A year's Moments are hundreds of photos: only those scrolled near are laid out, so
+   the list opening beside a move doesn't hold up its first frame. */
+[data-trip-map-moments-month] > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 16rem;
+}
+
+/* A hover name: a small grey line over the name, and a hint under it. */
+.trip-map-popup__meta,
+.trip-map-popup__hint {
+  font-size: 0.6875rem;
+  color: var(--color-tx-3);
+}
+
+.trip-map-popup__meta {
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-popup__title {
+  font-weight: 500;
+}
+
+.trip-map-label__name {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* A grid of the trip's cover photos on the intro and summary cards. */
+.trip-map-mosaic {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.trip-map-mosaic__image {
+  display: block;
+  aspect-ratio: 1;
+  width: 100%;
+  object-fit: cover;
+  background: var(--color-inline);
+  border-radius: 0.3125rem;
+}
+
+@container (max-width: 48rem) {
+  .trip-map-mosaic > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+.trip-map-video {
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+
+/* The trip's side card, filled by the player: a meta line, a day's weather and places,
+   a stop's photo, thumbnails and words, or the summary's numbers. */
+.trip-map-panel__body--stop {
+  padding-top: 0.75rem;
+}
+
+.trip-map-card__meta {
+  flex-shrink: 0;
+  color: var(--color-tx-2);
+}
+
+.trip-map-card__weather {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+  color: var(--color-tx-2);
+}
+
+.trip-map-card__text {
+  flex-shrink: 0;
+  max-height: min(20dvh, 9rem);
+  margin-top: 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--color-tx-2);
+  overflow-wrap: break-word;
+  white-space: pre-line;
+  scrollbar-width: none;
+}
+
+.trip-map-card__text::-webkit-scrollbar,
+.trip-map-thumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.trip-map-card__photo-link {
+  position: relative;
+  display: block;
+  min-height: 0;
+  align-self: center;
+  overflow: hidden;
+  text-decoration: none;
+  background: var(--color-inline);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+}
+
+/* As tall as the card has room for beside the progress, thumbnails, text and buttons
+   (about 24rem with the card's offset); on a phone, low enough that the card leaves
+   the map about half the screen. */
+.trip-map-card__photo {
+  position: relative;
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 24rem);
+}
+
+/* A live photo's clip, over the still, fading back to it as it ends. */
+.trip-map-card__live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: opacity 300ms;
+}
+
+.trip-map-card__link {
+  align-self: flex-start;
+  font-size: 0.8125rem;
+  color: var(--color-tx-2);
+}
+
+.trip-map-card__link:hover {
+  color: var(--color-tx);
+}
+
+.trip-map-card__video {
+  flex-shrink: 0;
+  width: 100%;
+  margin-top: 0.25rem;
+  background: var(--color-inline);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+}
+
+.trip-map-thumbs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.trip-map-thumb {
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--color-inline);
+  border: 0;
+  border-radius: 0.3125rem;
+  opacity: 0.55;
+  transition: opacity 140ms;
+}
+
+.trip-map-thumb:hover,
+.trip-map-thumb[aria-current='true'] {
+  opacity: 1;
+}
+
+.trip-map-thumb[aria-current='true'] {
+  outline: 2px solid var(--color-tx);
+  outline-offset: -2px;
+}
+
+.trip-map-thumb__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.trip-map-card__replay {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  margin-top: 0.75rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-tx);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+}
+
+.trip-map-card__replay:hover {
+  background: var(--color-inline);
+}
+
+.trip-map-card__stats {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.trip-map-card__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-inline);
+  border-radius: 0.375rem;
+}
+
+.trip-map-card__stat-value {
+  font-family: var(
+    --font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    'Courier New',
+    monospace
+  );
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-card__stat-label {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--color-tx-3);
+}
+
+@container (max-width: 48rem) {
+  .trip-map-card__text {
+    max-height: min(12dvh, 6.5rem);
+  }
+
+  .trip-map-card__photo-link {
+    flex-shrink: 0;
+  }
+
+  .trip-map-card__photo {
+    max-height: 26dvh;
+  }
+
+  .trip-map-card__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The progress bar: one thin segment per slide, in a taller transparent hit area. */
+.trip-map-progress__item {
+  flex: 1 1 0%;
+}
+
+.trip-map-progress__button {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0;
+  margin: -0.5rem 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.trip-map-progress__bar {
+  display: block;
+  height: 0.125rem;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: 9999px;
+  transition: background-color 140ms;
+}
+
+.trip-map-progress__button:hover .trip-map-progress__bar {
+  background: var(--color-tx-3);
+}
+
+.trip-map-progress__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-tx);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+/* The cards over the map go without a blur behind them: the map under them changes every
+   frame it moves, and blurring it again each time costs the GPU more than the cards do. */
+
+/* Names the slide a progress segment jumps to, under the hovered or focused segment. */
+.trip-map-tip {
+  position: absolute;
+  z-index: 20;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--color-tx);
+  white-space: nowrap;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 0.625rem;
+  box-shadow: 0 0.25rem 1.25rem rgb(0 0 0 / 0.12);
+}
+
+.trip-map-tip[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-map-thumb,
+  .trip-map-progress__bar,
+  .trip-map-card__live {
+    transition: none;
+  }
+}
+
+.trip-map-page .mapboxgl-popup-content {
+  color: var(--color-tx);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.18);
+}
+
+.trip-map-page
+  :is(.mapboxgl-popup-anchor-top, .mapboxgl-popup-anchor-top-left, .mapboxgl-popup-anchor-top-right)
+  .mapboxgl-popup-tip {
+  border-bottom-color: var(--color-bg);
+}
+
+.trip-map-page
+  :is(
+    .mapboxgl-popup-anchor-bottom,
+    .mapboxgl-popup-anchor-bottom-left,
+    .mapboxgl-popup-anchor-bottom-right
+  )
+  .mapboxgl-popup-tip {
+  border-top-color: var(--color-bg);
+}
+
+.trip-map-page .mapboxgl-popup-anchor-left .mapboxgl-popup-tip {
+  border-right-color: var(--color-bg);
+}
+
+.trip-map-page .mapboxgl-popup-anchor-right .mapboxgl-popup-tip {
+  border-left-color: var(--color-bg);
+}
+
+/* The toolbar's buttons, which step aside for the drawer and the list (below). */
+.trip-map-toolbar__actions {
+  transition: translate 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-map-toolbar__actions {
+    transition: none;
+  }
+}
+
+/* The place drawer, the lists and the settings are drawers (@hyoban/drawer, imported
+   above): they come in from the right, or up from the bottom on a phone, and are swiped
+   back that way (see map/sheet.ts). Quicker than the drawer's own, as befits a sidebar. */
+:is(
+  .trip-map-drawer,
+  .trip-map-trip-list,
+  .trip-map-moments,
+  .trip-map-trip-details,
+  .trip-map-settings
+) {
+  --drawer-enter-duration: 320ms;
+  --drawer-exit-duration: 240ms;
+}
+
+/* One open as the map comes, from the page or the address, is there from the start: they
+   come in only once the map has settled on the page (see trip-map.ts). */
+.trip-map-page:not([data-trip-map-settled]) [data-drawer-popup] {
+  transition: none;
+}
+
+/* A trip list's row filling a line along its foot while the pointer rests on it, until
+   its route is lifted on the map (see trip-list.ts); a pointer passing over it on its
+   way to another row draws nothing. */
+.trip-map-trip-list [data-trip-map-trip-link] {
+  position: relative;
+}
+
+.trip-map-trip-list [data-trip-map-trip-link]::after {
+  background: var(--color-tx);
+  border-radius: 1px;
+  bottom: 0.25rem;
+  content: '';
+  height: 2px;
+  inset-inline: 0.75rem;
+  opacity: 0.3;
+  pointer-events: none;
+  position: absolute;
+  scale: 0 1;
+  transform-origin: left;
+}
+
+.trip-map-trip-list [data-trip-map-trip-link][data-trip-map-dwelling]::after {
+  scale: 1 1;
+  transition: scale calc(var(--trip-map-dwell, 2000ms) - 200ms) linear 200ms;
+}
+
+/* A route's or a place's name on hover, styled like the trip's place labels, without a tip. */
+.trip-map-page .trip-map-popup {
+  pointer-events: none;
+}
+
+.trip-map-page .trip-map-popup .mapboxgl-popup-content {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.4375rem 0.75rem 0.5rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  border-color: color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 0.625rem;
+  box-shadow: 0 0.25rem 1.25rem rgb(0 0 0 / 0.12);
+}
+
+.trip-map-page .trip-map-popup .mapboxgl-popup-tip {
+  display: none;
+}
+
+/* Trip playback labels: a soft pill like the map toolbar, without the pointer tip. */
+/* While the side card eases between heights, its footer stays pinned to the bottom
+   edge and the content above slides under it, rather than the footer being cut off. */
+.trip-map-panel[data-trip-map-resizing] > footer {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  background: var(--color-bg);
+}
+
+/* Nor does the content scroll meanwhile: a scrollbar that came up mid-animation would
+   narrow the text, keep it overflowing and so stay after the card settles. */
+.trip-map-panel[data-trip-map-resizing] > [data-trip-map-body] {
+  overflow: hidden;
+}
+
+/* A copy of the outgoing card, fading out over the incoming one. */
+.trip-map-ghost {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+/* Settings before presenting or recording, in place of the card's footer buttons. */
+.trip-map-setup {
+  display: grid;
+  flex: 1;
+  gap: 0.625rem;
+  padding: 0.625rem 0.5rem 0.375rem;
+}
+
+.trip-map-setup[hidden] {
+  display: none;
+}
+
+.trip-map-setup__row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.trip-map-setup__label {
+  font-size: 0.8125rem;
+  color: var(--color-tx-2);
+}
+
+/* Two options side by side, the chosen one raised, like a segmented control. */
+.trip-map-setup__segments {
+  display: flex;
+  padding: 0.1875rem;
+  background: var(--color-inline);
+  border-radius: 999px;
+}
+
+.trip-map-setup__segments button {
+  min-height: 1.875rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-tx-2);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+}
+
+.trip-map-setup__segments button[aria-checked='true'] {
+  color: var(--color-tx);
+  background: var(--color-bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.trip-map-setup__check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.trip-map-setup__check[hidden] {
+  display: none;
+}
+
+.trip-map-setup__check input {
+  margin: 0;
+  accent-color: var(--color-tx);
+}
+
+.trip-map-setup__select {
+  min-width: 0;
+  max-width: 10rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-tx);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.trip-map-setup__actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.trip-map-setup__actions button {
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  font-size: 0.8125rem;
+  color: var(--color-tx);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.trip-map-setup__actions button:hover {
+  background: var(--color-inline);
+}
+
+/* The one that starts it. */
+.trip-map-setup__actions button:last-child {
+  color: var(--color-bg);
+  background: var(--color-tx);
+  border-color: var(--color-tx);
+}
+
+.trip-map-setup__actions button:last-child:hover {
+  opacity: 0.88;
+}
+
+/* The trip player's shortcut panel, opened with ?. */
+.trip-map-shortcuts {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem 1.25rem 1.25rem;
+  margin: auto;
+  overflow-y: auto;
+  color: var(--color-tx);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 0.875rem;
+  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.2);
+}
+
+.trip-map-shortcuts::backdrop {
+  background: rgb(0 0 0 / 0.2);
+}
+
+.trip-map-shortcuts h3 {
+  margin: 1rem 0 0.375rem;
+  font-size: 0.75rem;
+  color: var(--color-tx-3);
+}
+
+.trip-map-shortcuts dl > div {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.3125rem 0;
+  font-size: 0.875rem;
+}
+
+.trip-map-shortcuts dt {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.trip-map-shortcuts dd {
+  color: var(--color-tx-2);
+}
+
+.trip-map-shortcuts kbd {
+  min-width: 1.5rem;
+  padding: 0.0625rem 0.375rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  text-align: center;
+  background: var(--color-inline);
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 0.3125rem;
+}
+
+/* Trip place labels, placed by the player in step with the map (see map-labels.ts). */
+/* The car, ship or plane at the tip of the route being drawn, under the labels. */
+.trip-map-head {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  color: var(--color-bg);
+  pointer-events: none;
+  background: var(--color-tx);
+  border: 2px solid var(--color-bg);
+  border-radius: 999px;
+}
+
+.trip-map-head[hidden] {
+  display: none;
+}
+
+/* Flying over, the car in 3D drives under it instead; the clock keeps clear of it. */
+.trip-map-head[data-trip-map-head-car] {
+  background: none;
+  border-color: transparent;
+}
+
+.trip-map-head[data-trip-map-head-car] > svg {
+  visibility: hidden;
+}
+
+.trip-map-head[data-trip-map-head-car] .trip-map-head__clock {
+  left: calc(50% + var(--trip-map-car-size) / 2 + 1rem);
+}
+
+/* The day and time the route's tip has reached, beside it; on the map only. */
+.trip-map-head__clock {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.5rem);
+  width: max-content;
+  padding: 0.3125rem 0.625rem 0.375rem;
+  line-height: 1.35;
+  color: var(--color-tx);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 0.625rem;
+  box-shadow: 0 0.25rem 1.25rem rgb(0 0 0 / 0.12);
+  translate: 0 -50%;
+}
+
+.trip-map-page[data-trip-map-ratio] .trip-map-head__clock {
+  display: none;
+}
+
+.trip-map-head__date {
+  font-size: 0.6875rem;
+  color: var(--color-tx-3);
+}
+
+.trip-map-head__time {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.trip-map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.4375rem 0.75rem 0.5rem;
+  line-height: 1.35;
+  color: var(--color-tx);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-radius: 0.625rem;
+  box-shadow: 0 0.25rem 1.25rem rgb(0 0 0 / 0.12);
+  transition: opacity 200ms;
+  will-change: transform;
+}
+
+/* While a trip plays, the places and their legend step aside. The
+   markers fade before the map script takes them off the map (MARKER_FADE). */
+.trip-map-legend {
+  transition:
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms,
+    visibility 200ms;
+}
+
+/* With a year picked, the other years in the legend step back. */
+.trip-map-legend[data-trip-map-year-picked] [data-trip-map-year]:not([aria-current]) {
+  opacity: 0.4;
+}
+
+.trip-map-page[data-trip-map-active] :is(.trip-map-marker, .trip-map-cluster) > span,
+.trip-map-page[data-trip-map-active] .trip-map-dim-place,
+.trip-map-page[data-trip-map-active] .trip-map-legend {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.trip-map-page[data-trip-map-active] :is(.trip-map-marker, .trip-map-cluster) {
+  pointer-events: none;
+}
+
+/* The pin being pointed at, or on, comes out from under the pile, the open one highest. */
+.trip-map-page :is(.trip-map-marker, .trip-map-cluster):is(:hover, :focus-visible) {
+  z-index: 100000;
+}
+
+.trip-map-page .trip-map-marker[aria-pressed='true'] {
+  z-index: 100001;
+}
+
+/* The pile stays inside the map, under what's laid over it: the toolbar, the panels and
+   the names. */
+.trip-map-page .mapboxgl-canvas-container {
+  isolation: isolate;
+}
+
+/* A pin's or route's name over the whole pile; only read, so a wheel or a drag over it
+   still moves the map. */
+.trip-map-page .mapboxgl-popup.trip-map-popup {
+  z-index: 1;
+}
+
+/* Mapbox sets the content's own `pointer-events: auto` inline. */
+.trip-map-page .trip-map-popup :is(.mapboxgl-popup-content, .mapboxgl-popup-tip) {
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-map-page :is(.trip-map-marker, .trip-map-cluster) > span,
+  .trip-map-legend {
+    transition: none;
+  }
+}
+
+/* Trip playback gets the whole map; the toolbar returns when paused or finished. */
+.trip-map-toolbar {
+  transition:
+    opacity 200ms,
+    visibility 200ms;
+}
+
+.trip-map-page[data-trip-map-playing] .trip-map-toolbar {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* A trip's labels are its own; it saves itself as a video instead. */
+.trip-map-page[data-trip-map-active] .trip-map-screenshot {
+  display: none;
+}
+
+/* A trip moves the map itself. */
+.trip-map-page[data-trip-map-active] :is([data-trip-map-reset-view], [data-trip-map-locate]) {
+  display: none;
+}
+
+/* The locate button's crosshair breathes while the browser looks for the viewer. */
+[data-trip-map-locate][aria-busy='true'] > * {
+  animation: trip-map-locating 1s ease-in-out infinite alternate;
+}
+
+@keyframes trip-map-locating {
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* Where the viewer is: a blue dot with a ring pulsing out of it. */
+.trip-map-user-location {
+  width: 1rem;
+  height: 1rem;
+  background: #2f80ed;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.3);
+
+  &::after {
+    position: absolute;
+    inset: -2px;
+    content: '';
+    border-radius: inherit;
+    background: rgb(47 128 237 / 0.4);
+    animation: trip-map-user-pulse 2s ease-out infinite;
+  }
+}
+
+@keyframes trip-map-user-pulse {
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-map-toolbar {
+    transition: none;
+  }
+
+  [data-trip-map-locate][aria-busy='true'] > *,
+  .trip-map-user-location::after {
+    animation: none;
+  }
+}
+
+/* Video export: the map becomes a fixed-ratio stage the tab recording is cropped to. */
+html:has(.trip-map-page[data-trip-map-ratio]) body {
+  background: #000;
+}
+
+/* In the middle of what the browser and the device leave clear, such as beside the controls
+   of iPhone Duo's outer display. */
+.trip-map-page[data-trip-map-ratio] {
+  --stage-room-x: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  --stage-room-y: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  margin: auto;
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'] {
+  width: min(var(--stage-room-x), calc(var(--stage-room-y) * 9 / 16));
+  height: min(var(--stage-room-y), calc(var(--stage-room-x) * 16 / 9));
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] {
+  width: min(var(--stage-room-x), calc(var(--stage-room-y) * 16 / 9));
+  height: min(var(--stage-room-y), calc(var(--stage-room-x) * 9 / 16));
+}
+
+/* The stage is clear of the edges already, so the map's logo and attribution sit in its
+   corners. */
+.trip-map-page[data-trip-map-ratio] .mapboxgl-ctrl-bottom-left {
+  bottom: 0;
+  left: 0;
+}
+
+.trip-map-page[data-trip-map-ratio] .mapboxgl-ctrl-bottom-right {
+  right: 0;
+  bottom: 0;
+}
+
+.trip-map-page[data-trip-map-ratio] :is(.trip-map-toolbar, .trip-map-panel) {
+  display: none;
+}
+
+/*
+ * Recording layout: a story-style overlay with a day header, pop-up photo cards and
+ * bottom progress bars. Sizes use --u, one percent of the stage's shorter side.
+ */
+.trip-map-stage {
+  display: none;
+}
+
+.trip-map-page[data-trip-map-ratio] .trip-map-stage {
+  --u: 1cqw;
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: block;
+  color: var(--color-tx);
+  pointer-events: none;
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-stage {
+  --u: 0.5625cqw;
+}
+
+/*
+ * A portrait video plays full screen on a phone inside a short-video app, which lays
+ * its own things over it: the status bar and app icons at the top, the like, comment
+ * and share buttons down the right, the author, caption and progress bar at the
+ * bottom. Phones taller than 9:16 also fill the screen by cropping the video's sides,
+ * about 9% each on a 9:19.5 screen. With the option on, the words and map labels keep
+ * inside what stays clear of all that (about 11% top, 21% right, 22% bottom and 11%
+ * left of the frame), the card comes down to the author's avatar and the progress runs
+ * along the bottom edge like the app's own; the map still fills it all.
+ */
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage {
+  --safe-top: calc(var(--u) * 20);
+  --safe-right: calc(var(--u) * 21);
+  --safe-bottom: calc(var(--u) * 40);
+  --safe-left: calc(var(--u) * 11);
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage__header {
+  top: var(--safe-top);
+  left: var(--safe-left);
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage__brand {
+  top: var(--safe-top);
+  right: var(--safe-right);
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage__photos {
+  /* The card can come down to just above the author's avatar; the caption under the
+     avatar stays clear. */
+  inset: 46% var(--safe-right) calc(var(--u) * 28) var(--safe-left);
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage__center {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage__progress {
+  /* Along the bottom edge like the app's own progress bar, below its buttons. */
+  inset: auto var(--safe-left) calc(var(--u) * 3);
+}
+
+/* The map's logo and attribution step up out of the progress bar's way. */
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area]
+  :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+  bottom: 5cqw;
+}
+
+.trip-map-page[data-trip-map-ratio='portrait'][data-trip-map-safe-area] .trip-map-stage::before {
+  height: calc(var(--safe-top) + var(--u) * 32);
+}
+
+.trip-map-stage::before,
+.trip-map-stage::after {
+  position: absolute;
+  inset-inline: 0;
+  content: '';
+}
+
+.trip-map-stage::before {
+  top: 0;
+  height: calc(var(--u) * 38);
+  background: linear-gradient(var(--color-bg) 35%, transparent);
+}
+
+.trip-map-stage::after {
+  bottom: 0;
+  height: calc(var(--u) * 12);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) 85%, transparent));
+}
+
+.trip-map-stage__header {
+  position: absolute;
+  top: calc(var(--u) * 6);
+  left: calc(var(--u) * 6);
+  right: calc(var(--u) * 30);
+  z-index: 1;
+  transition: opacity 300ms;
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-stage__header {
+  right: 50%;
+}
+
+.trip-map-stage__eyebrow {
+  font-size: calc(var(--u) * 3);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--color-tx-3);
+}
+
+.trip-map-stage__title {
+  margin-top: calc(var(--u) * 0.8);
+  font-size: calc(var(--u) * 7.5);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.trip-map-stage__brand {
+  position: absolute;
+  top: calc(var(--u) * 6);
+  right: calc(var(--u) * 6);
+  z-index: 1;
+  display: flex;
+  gap: calc(var(--u) * 1.4);
+  align-items: center;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 2.4) calc(var(--u) * 0.8) calc(var(--u) * 0.8);
+  font-size: calc(var(--u) * 3);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.trip-map-stage__brand img {
+  width: calc(var(--u) * 5);
+  height: calc(var(--u) * 5);
+  border-radius: 999px;
+}
+
+/* Marks the area clear of a phone's and an app's own overlays (see --safe-*), so the
+   camera and the place labels can keep to it too. Invisible. */
+.trip-map-stage__safe {
+  position: absolute;
+  inset: var(--safe-top, 0) var(--safe-right, 0) var(--safe-bottom, 0) var(--safe-left, 0);
+  pointer-events: none;
+}
+
+/* Where photo cards land; the map camera keeps stops out of this area. The column is
+   the area's width, so a card's max-width keeps it inside. */
+.trip-map-stage__photos {
+  position: absolute;
+  inset: 38% 6% 9%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-stage__photos {
+  inset: 22% 5% 12% auto;
+  width: 40%;
+}
+
+.trip-map-stage__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--u) * 6);
+}
+
+.trip-map-stage__close,
+.trip-map-stage__music {
+  display: none;
+}
+
+/* Only shown when presenting on screen; a recording must not include them. */
+.trip-map-page[data-trip-map-presenting] .trip-map-stage__close,
+.trip-map-page[data-trip-map-presenting] .trip-map-stage__music {
+  position: absolute;
+  right: calc(var(--u) * 5);
+  bottom: calc(var(--u) * 7);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+  font-size: calc(var(--u) * 3.6);
+  color: var(--color-tx-2);
+  pointer-events: auto;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  transition:
+    opacity 300ms,
+    visibility 300ms;
+}
+
+.trip-map-page[data-trip-map-presenting] .trip-map-stage__music {
+  right: calc(var(--u) * 15);
+}
+
+.trip-map-page[data-trip-map-presenting] .trip-map-stage__music[aria-pressed='true'] {
+  color: var(--color-tx);
+}
+
+/* A recording shows no pointer; tab capture draws whatever cursor the page sets. */
+.trip-map-page[data-trip-map-ratio]:not([data-trip-map-presenting]),
+.trip-map-page[data-trip-map-ratio]:not([data-trip-map-presenting]) * {
+  cursor: none !important;
+}
+
+/* Like a video player's controls: gone while nobody moves the pointer, back on a move
+   or a tap. Focus brings it back too, so it stays reachable from the keyboard. */
+.trip-map-page[data-trip-map-presenting][data-trip-map-idle] {
+  cursor: none;
+}
+
+.trip-map-page[data-trip-map-presenting][data-trip-map-idle]
+  :is(.trip-map-stage__close, .trip-map-stage__music):not(:focus-visible) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.trip-map-stage__progress {
+  position: absolute;
+  inset: auto calc(var(--u) * 6) calc(var(--u) * 4);
+  z-index: 1;
+}
+
+.trip-map-stage__progress > ol {
+  gap: calc(var(--u) * 0.8);
+  padding: 0;
+}
+
+.trip-map-stage__progress li[data-slide='day'] {
+  display: none;
+}
+
+.trip-map-stage__progress button {
+  margin: 0;
+  padding: 0;
+}
+
+.trip-map-stage__progress [data-progress-bar] {
+  height: calc(var(--u) * 0.6);
+}
+
+.trip-map-polaroid {
+  --tilt: -2deg;
+  grid-area: 1 / 1;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--u) * 76);
+  max-width: 100%;
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 2.4) 0;
+  background: var(--color-bg);
+  border-radius: calc(var(--u) * 1.4);
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 8) rgb(0 0 0 / 0.22);
+  transform: rotate(var(--tilt));
+  animation: trip-map-polaroid-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.trip-map-polaroid[data-tilt='right'] {
+  --tilt: 2deg;
+}
+
+.trip-map-polaroid[data-leaving] {
+  animation: trip-map-polaroid-out 280ms ease-in both;
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-polaroid {
+  align-self: center;
+  width: 100%;
+}
+
+/* Height is set per photo from script and eases between photos of different shapes. */
+.trip-map-polaroid__frame {
+  position: relative;
+  height: 0;
+  overflow: hidden;
+  /* Matches PHOTO_SWITCH in the player, which animates the photos inside. */
+  transition: height 480ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Centred with margins rather than a transform, which the switch animates. */
+.trip-map-polaroid__frame :is(img, video) {
+  position: absolute;
+  inset: 0 0 auto;
+  display: block;
+  margin-inline: auto;
+  object-fit: cover;
+  border-radius: calc(var(--u) * 0.6);
+}
+
+/* A stop's linked video, in place of photos. */
+.trip-map-polaroid__video {
+  width: 100%;
+  border: 0;
+  border-radius: calc(var(--u) * 0.6);
+  background: var(--color-inline);
+}
+
+/* A live clip fades back to its still when it ends. */
+.trip-map-polaroid__frame video {
+  transition: opacity 450ms;
+}
+
+.trip-map-polaroid:not(:has(figcaption)) {
+  padding-bottom: calc(var(--u) * 2.4);
+}
+
+.trip-map-polaroid figcaption {
+  padding: calc(var(--u) * 2.2) calc(var(--u) * 0.4) calc(var(--u) * 2.6);
+}
+
+.trip-map-polaroid__text {
+  font-size: calc(var(--u) * 3);
+  line-height: 1.5;
+  color: var(--color-tx-2);
+  white-space: pre-line;
+}
+
+.trip-map-stage-card {
+  width: min(100%, calc(var(--u) * 80));
+  padding: calc(var(--u) * 6);
+  text-align: center;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--u) * 3);
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 8) rgb(0 0 0 / 0.16);
+  animation: trip-map-polaroid-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.trip-map-stage-card__title {
+  margin-top: calc(var(--u) * 1.6);
+  font-size: calc(var(--u) * 8);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.trip-map-stage-card__meta {
+  margin-top: calc(var(--u) * 2);
+  font-size: calc(var(--u) * 3.4);
+  color: var(--color-tx-2);
+}
+
+.trip-map-stage-card__site {
+  margin-top: calc(var(--u) * 4);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: calc(var(--u) * 3);
+  color: var(--color-tx-3);
+}
+
+.trip-map-stage-card__covers {
+  display: flex;
+  justify-content: center;
+  margin-top: calc(var(--u) * 5);
+}
+
+.trip-map-stage-card__covers img {
+  width: calc(var(--u) * 20);
+  aspect-ratio: 1;
+  margin-inline: calc(var(--u) * -1.5);
+  object-fit: cover;
+  border: calc(var(--u) * 1) solid var(--color-bg);
+  border-radius: calc(var(--u) * 1);
+  box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 4) rgb(0 0 0 / 0.18);
+}
+
+.trip-map-stage-card__covers img:nth-child(1) {
+  transform: rotate(-6deg);
+}
+
+.trip-map-stage-card__covers img:nth-child(3) {
+  transform: rotate(6deg);
+}
+
+.trip-map-stage-card__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 1.6);
+  margin-top: calc(var(--u) * 5);
+  text-align: left;
+}
+
+/* A landscape frame is short: the stats go three across, so the card fits its height. */
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-stage-card:has(> dl) {
+  width: min(100%, calc(var(--u) * 116));
+}
+
+.trip-map-page[data-trip-map-ratio='landscape'] .trip-map-stage-card__stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.trip-map-stage-card__stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+  background: var(--color-inline);
+  border-radius: calc(var(--u) * 1.6);
+}
+
+.trip-map-stage-card__stats dd {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: calc(var(--u) * 6);
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-stage-card__stats dt {
+  font-size: calc(var(--u) * 2.8);
+  color: var(--color-tx-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.trip-map-polaroid, .trip-map-stage-card) {
+    animation: none;
+  }
+
+  :is(.trip-map-polaroid__frame, .trip-map-polaroid__frame :is(img, video)) {
+    transition: none;
+  }
+
+  .trip-map-stage__header {
+    transition: none;
+  }
+}
+
+@keyframes trip-map-polaroid-in {
+  from {
+    opacity: 0;
+    transform: translateY(6%) scale(0.9) rotate(calc(var(--tilt, 0deg) - 6deg));
+  }
+}
+
+@keyframes trip-map-polaroid-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4%) scale(0.96) rotate(var(--tilt, 0deg));
+  }
+}
+
+/* The trip's side card sits in the bottom-left corner: the map's logo steps out to its
+   right, or on a phone, where the card spans the width, up above it with the
+   attribution. --trip-panel-height is kept by the player. */
+@container (min-width: 48.0625rem) {
+  .trip-map-page:has(.trip-map-panel:not([hidden])):not([data-trip-map-ratio])
+    .mapboxgl-ctrl-bottom-left {
+    left: calc(min(22rem, 100cqw - 2rem) + 1.5rem + env(safe-area-inset-left));
+  }
+}
+
+@container (max-width: 48rem) {
+  .trip-map-page:has(.trip-map-panel:not([hidden])):not([data-trip-map-ratio])
+    :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+    bottom: calc(var(--trip-panel-height, 0px) + 1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* A mouse resting on the side card holds it; the current segment breathes meanwhile. */
+.trip-map-page[data-trip-map-playing]
+  .trip-map-panel[data-trip-map-held]
+  [aria-current='step']
+  [data-progress-fill] {
+  animation: trip-map-held 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes trip-map-held {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-map-page[data-trip-map-playing]
+    .trip-map-panel[data-trip-map-held]
+    [aria-current='step']
+    [data-progress-fill] {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* What makes way for an open sheet makes way for it as it starts closing, not once it's
+   gone: a sheet sliding away is `data-closed` (see map/sheet.ts), and the map frames the
+   places by where the legend is then. */
+@media (min-width: 48.0625rem) {
+  .trip-map-page:has(
+      :is(.trip-map-drawer, .trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    )
+    .mapboxgl-ctrl-bottom-right {
+    right: calc(min(28rem, calc(100vw - 2rem)) + 1.5rem + env(safe-area-inset-right));
+  }
+
+  /* The toolbar's buttons step aside to the drawer's or the list's left. */
+  .trip-map-page:has(
+      :is(.trip-map-drawer, .trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    )
+    .trip-map-toolbar__actions {
+    translate: calc(-1 * (min(28rem, calc(100vw - 2rem)) + 0.75rem)) 0;
+  }
+
+  /* The legend moves to the middle of the map the drawer or the list leaves showing. */
+  .trip-map-page:has(
+      :is(.trip-map-drawer, .trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    )
+    .trip-map-legend {
+    left: calc(
+      (
+          100% - min(28rem, calc(100vw - 2rem)) - 1rem + env(safe-area-inset-left) -
+            env(safe-area-inset-right)
+        ) /
+        2
+    );
+  }
+}
+
+@media (max-width: 48rem) {
+  .trip-map-page:has(
+      :is(.trip-map-drawer, .trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    )
+    :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+    bottom: calc(min(78dvh, 42rem) + 1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .trip-map-page:has(
+      :is(.trip-map-drawer, .trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    )
+    .mapboxgl-ctrl-bottom-right {
+    right: env(safe-area-inset-right);
+  }
+
+  /* The attribution's ⓘ at the top right, under the page's toolbar, leaving the bottom
+     row to the logo and the legend; back at the bottom while a trip is open, where the
+     legend steps aside and the player places it. */
+  .trip-map-page:not([data-trip-map-active]) .mapboxgl-ctrl-bottom-right {
+    top: calc(4rem + env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  /* The lists are a shorter sheet than the drawer (the site's, like its height), and the
+     legend sits above them, to pick another year, in the row of the map's logo. */
+  .trip-map-page:has(
+      :is(.trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    ):not(:has(.trip-map-drawer:not([hidden], [data-closed])))
+    :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+    bottom: calc(min(60dvh, 36rem) + 1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .trip-map-page:has(
+      :is(.trip-map-trip-list, .trip-map-moments, .trip-map-trip-details):not(
+        [hidden],
+        [data-closed]
+      )
+    ):not(:has(.trip-map-drawer:not([hidden], [data-closed])))
+    .trip-map-legend {
+    bottom: calc(min(60dvh, 36rem) + 1.25rem + env(safe-area-inset-bottom));
+
+    /* Where it doesn't fit beside the logo, above it (see placeLegend in trip-map.ts). */
+    &[data-trip-map-legend-raised] {
+      bottom: calc(min(60dvh, 36rem) + 3.5rem + env(safe-area-inset-bottom));
+    }
+  }
+}
+
+/* The trip panel's parts, as renderTripPanel lays them out: the progress bar, the
+   card's header and body, and the footer with its round buttons. The panel's own
+   box, where it sits and its shadow, is the site's. */
+.trip-map-panel__progress {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem 0;
+  margin: 0;
+  list-style: none;
+}
+
+.trip-map-panel__header {
+  flex-shrink: 0;
+  padding: 0.75rem 1rem 0;
+}
+
+.trip-map-panel__eyebrow,
+.trip-map-panel__title {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trip-map-panel__eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--color-tx-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-panel__title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+}
+
+.trip-map-panel__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.25rem 1rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.trip-map-panel__footer {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.5rem;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+.trip-map-panel__controls,
+.trip-map-panel__actions {
+  display: flex;
+  align-items: center;
+}
+
+.trip-map-panel__controls[hidden],
+.trip-map-panel__actions[hidden],
+.trip-map-panel__button[hidden] {
+  display: none;
+}
+
+.trip-map-panel__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font: inherit;
+  color: var(--color-tx-2);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 9999px;
+}
+
+.trip-map-panel__button:hover,
+.trip-map-panel__button[aria-pressed='true'] {
+  color: var(--color-tx);
+}
+
+.trip-map-panel__button:hover {
+  background: var(--color-inline);
+}
+
+.trip-map-panel__button:disabled {
+  cursor: default;
+  background: transparent;
+  opacity: 0.4;
+}
+
+.trip-map-panel__speed {
+  width: auto;
+  min-width: 2.25rem;
+  padding: 0 0.375rem;
+  font-family: var(
+    --font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    'Courier New',
+    monospace
+  );
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-map-shortcuts__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.trip-map-shortcuts__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.trip-map-shortcuts__header .trip-map-panel__button {
+  width: 2rem;
+  height: 2rem;
+}

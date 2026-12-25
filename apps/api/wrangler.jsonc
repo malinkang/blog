@@ -1,0 +1,32 @@
+{
+  "name": "hyoban-cc-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-23",
+  // The spec's Zod is most of the bundle; minifying takes it from 800 to 480 KiB.
+  "minify": true,
+  "observability": { "enabled": true },
+  // Created with `wrangler d1 create hyoban-cc --location apac`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hyoban-cc",
+      "database_id": "d4330b94-a98a-4a1e-ae7c-36d0570f4547",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // The bucket image.hyoban.cc serves (site.config.json's assets); uploads wait under
+  // uploads/ until they publish.
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "blog-images" }],
+  // Where a new place's province, city and district are looked up,
+  // and the Telegram channel the Moments are posted to.
+  "vars": {
+    "DIVISIONS_URL": "https://geo.datav.aliyun.com/areas_v3/bound",
+    "TELEGRAM_CHAT_ID": "@hyoban_travel",
+  },
+  // Posts to the channel what an earlier run left, as a write's run past its 30 seconds.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // Secrets, set with `wrangler secret put` and in `.dev.vars` locally: API_TOKENS, a
+  // comma-separated list of bearer tokens, DEPLOY_HOOK_URL, which a write the site
+  // shows calls so the site builds again, and TELEGRAM_BOT_TOKEN, the bot that posts to
+  // the channel.
+}

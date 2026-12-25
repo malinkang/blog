@@ -1,0 +1,977 @@
+---
+import { getTripPath } from '@/trip-path'
+import CarModel from '@/components/CarModel.astro'
+import YearClock from '@/components/YearClock.astro'
+import { CAR_STILL, formatCarDate, getCarDays, isDrivenDay } from '@/car-model'
+import { formatKilometers, getCarSummary } from '@/car'
+import { DELIVERED_ON, getDistanceLevel, getYearWeeks, type Outing } from '@/data/vehicle'
+import {
+  CATEGORY_LABELS,
+  HOME_KWH_YUAN,
+  RUNNING_CATEGORIES,
+  formatFen,
+  formatRate,
+  getChargePrice,
+  getCostBreakdown,
+  getExpenseFen,
+  spreadExpenses,
+} from '@/data/vehicle-costs'
+import { getActiveDateKeys, getMomentPath, getMoments } from '@/moments'
+
+// The year as the car drove it, or every year it did, from data/zeekr: its totals, and every
+// day as the wall of days lays it out, a row a month, darker the farther it went. A day of
+// an outing links to its trip, or to its day in the calendar when it has Moments; one the
+// records don't cover, before the car or after the latest capture, is left hollow. Then
+// what it charged, when the records have it: how often and how much, with what a kWh cost,
+// and the hours the charges started on the clock face the review's rhythm is drawn on
+// (src/components/YearClock.astro), fast ones over those at home. Then the car's public bills
+// (src/data/vehicle-costs.ts): what the year spent on the car besides buying it, by kind, and
+// a kilometre's running cost, what is spread over days (insurance) counted on those of the year;
+// when buying it is spread too, what the year comes to with its share; and on a life's page, what
+// owning it has cost from the first payment on, whole as it was paid.
+
+interface Props {
+  /** The year, or none for every year the car's records reach into. */
+  year?: number
+  /**
+   * For a share card (Review.astro with `cards`), one part alone: the driving, with the car's
+   * still for its model; what it charged and cost; or either of those alone.
+   */
+  part?: 'drive' | 'money' | 'charging' | 'spending'
+}
+
+const { year, part } = Astro.props
+const showDriving = part === undefined || part === 'drive'
+const showCharging = part === undefined || part === 'money' || part === 'charging'
+const showSpending = part === undefined || part === 'money' || part === 'spending'
+const car = await getCarSummary()
+// Shown only where the car drove (Review.astro), so its records have a span.
+const span = car.span!
+const activeDates = new Set(getActiveDateKeys(await getMoments()))
+const inYear = (date: string) => year === undefined || date.startsWith(`${year}-`)
+const firstYear = Number(span.start.slice(0, 4))
+const heatYears =
+  year === undefined
+    ? Array.from({ length: Number(span.end.slice(0, 4)) - firstYear + 1 }, (_, index) => firstYear + index)
+    : [year]
+const days = [...car.days].filter(([date]) => inYear(date))
+const distance = days.reduce((total, [, meters]) => total + meters, 0)
+const drivenDays = days.filter(([, meters]) => isDrivenDay(meters)).length
+const charges = car.charges.filter((charge) => inYear(charge.startedAt))
+const fast = charges.filter((charge) => charge.type === 'DC').length
+const chargedKwh = charges.reduce((total, charge) => total + charge.energyWh, 0) / 1000
+// How many charges started in each hour, fast and slow.
+const hours = Array.from({ length: 24 }, (_, hour) => {
+  const inHour = charges.filter((charge) => Number(charge.startedAt.slice(11, 13)) === hour)
+  const dc = inHour.filter((charge) => charge.type === 'DC').length
+  return { ac: inHour.length - dc, dc, hour, total: inHour.length }
+})
+const busiestHour = hours.reduce((best, hour) => (hour.total > best.total ? hour : best))
+
+const formatNumber = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: 0 })
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
+const expenses = spreadExpenses(car.expenses, today).filter((expense) => inYear(expense.at))
+const nonPurchase = expenses.filter((expense) => expense.category !== 'purchase')
+const spending = getCostBreakdown(nonPurchase)
+const running = getCostBreakdown(expenses, RUNNING_CATEGORIES)
+// The year's share of buying the car, apart, as it shrinks with every day while it is spread up to
+// today; a life's page has it whole in what owning it cost.
+const purchaseShare =
+  year === undefined
+    ? 0
+    : spreadExpenses(
+        car.expenses.filter((expense) => expense.category === 'purchase' && expense.spread),
+        today,
+      )
+        .filter((expense) => inYear(expense.at))
+        .reduce((total, expense) => total + getExpenseFen(expense), 0)
+// Paired over the whole ledger, so a session late on Dec 31 keeps its payment after midnight.
+const fastPrice = getChargePrice(car.chargePayments.filter(({ charge }) => inYear(charge.startedAt)))
+// The slow charges are all at home, at its off-peak rate; with the fast ones that were paid
+// for, what a kWh cost on average.
+const homeKwh =
+  charges.filter((charge) => charge.type === 'AC').reduce((total, charge) => total + charge.energyWh, 0) /
+  1000
+const homeYuan = homeKwh * HOME_KWH_YUAN
+const pricedKwh = fastPrice.energyWh / 1000 + homeKwh
+const averageKwhYuan = pricedKwh > 0 ? (fastPrice.fen / 100 + homeYuan) / pricedKwh : undefined
+// The biggest kinds each get a band of the bar, and two or more left over one band
+// together; a single one left keeps its name.
+const BANDS = 5
+const named = spending.categories.length > BANDS + 1 ? spending.categories.slice(0, BANDS) : spending.categories
+const rest = spending.categories.slice(named.length)
+const bands = [
+  ...named.map(({ category, fen }) => ({ fen, label: CATEGORY_LABELS[category] })),
+  ...(rest.length > 0
+    ? [{ fen: rest.reduce((total, { fen }) => total + fen, 0), label: '其他' }]
+    : []),
+]
+
+// Owning it so far, on a life's page only: everything paid up to the latest capture, less
+// what came back of it, counted from the day it was handed over.
+const ownedUntil = span.end
+const owned =
+  year === undefined && DELIVERED_ON <= ownedUntil
+    ? car.expenses.filter((expense) => expense.at.slice(0, 10) <= ownedUntil)
+    : []
+const ownedCost = getCostBreakdown(owned)
+const ownedDays = Math.round((Date.parse(ownedUntil) - Date.parse(DELIVERED_ON)) / 86_400_000) + 1
+const ownedDriving = [...car.days].filter(([date]) => date <= ownedUntil)
+const ownedMeters = ownedDriving.reduce((total, [, meters]) => total + meters, 0)
+// Shared out over the days it was driven, not every day it was owned.
+const ownedDrivenDays = ownedDriving.filter(([, meters]) => isDrivenDay(meters)).length
+const ownership: Tile[] | false = ownedCost.total > 0 && [
+  { label: `提车 ${formatNumber(ownedDays)} 天`, value: formatFen(ownedCost.total), note: '含购车' },
+  ...(ownedDrivenDays > 0
+    ? [
+        {
+          label: '开车的日子',
+          value: formatNumber(ownedDrivenDays),
+          unit: '天',
+          note: `每天 ${formatFen(ownedCost.total / ownedDrivenDays)}`,
+        },
+      ]
+    : []),
+  ...(ownedMeters > 0
+    ? [{ label: '每公里', value: formatRate(ownedCost.total / 100 / (ownedMeters / 1000)), note: '含购车' }]
+    : []),
+]
+
+const longest = days.reduce<[string, number] | undefined>(
+  (best, day) => (!best || day[1] > best[1] ? day : best),
+  undefined,
+)
+
+const outingByDate = new Map<string, Outing>()
+for (const outing of car.outings) {
+  for (const [date] of days) {
+    if (outing.start <= date && date <= outing.end) outingByDate.set(date, outing)
+  }
+}
+// A trip's days all lead to it: Tab stops at its first only, the rest kept for the pointer
+// and the screen reader's list of links.
+const tabbedHrefs = new Set<string>()
+const getOutingHref = (outing: Outing, date: string) =>
+  outing.trip
+    ? getTripPath(outing.trip.id)
+    : activeDates.has(date)
+      ? getMomentPath(date)
+      : undefined
+
+const formatDay = (date: string) => formatCarDate(date, year === undefined)
+// Each year as the wall of days draws it (src/components/YearMosaic.astro): a row a month, a
+// tile a day.
+const heatmaps = heatYears.map((at) => {
+  const cells = new Map(
+    getYearWeeks(at, car.days, span)
+      .flat()
+      .filter((cell) => cell !== null)
+      .map((cell) => [cell.date, cell]),
+  )
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const length = new Date(Date.UTC(at, index + 1, 0)).getUTCDate()
+    return {
+      month: index + 1,
+      days: Array.from({ length }, (_, day) => cells.get(`${at}-${String(index + 1).padStart(2, '0')}-${String(day + 1).padStart(2, '0')}`)!),
+    }
+  })
+  return { year: at, months }
+})
+// The year the car drives through as it's scrolled: each day what it drove, charged and
+// spent, so it adds up to the figures, the graph's days as the graph has them.
+const carDays = getCarDays(
+  [
+    ...heatmaps.flatMap(({ months }) =>
+      months.flatMap(({ days }) =>
+        days.flatMap((cell) => (cell.distanceMeters === undefined ? [] : [{ date: cell.date, meters: cell.distanceMeters }])),
+      ),
+    ),
+    ...charges.map((charge) => ({ date: charge.startedAt.slice(0, 10), wh: charge.energyWh })),
+    ...nonPurchase.map((expense) => ({ date: expense.at.slice(0, 10), fen: getExpenseFen(expense) })),
+  ],
+  getDistanceLevel,
+)
+// What the graph's readout says while no day is pointed at.
+const farthest =
+  longest && longest[1] > 0 ? `最远一天 ${formatKilometers(longest[1])} ${formatDay(longest[0])}` : ''
+/** A figure under what it counts, with what it's in and a word more under it. */
+type Tile = { label: string; value: string; unit?: string; note?: string }
+// Fast charges on the road and slow ones at home, each with what a kWh of it cost, then
+// all that went in.
+const chargingTiles: Tile[] = [
+  {
+    label: '快充',
+    value: formatNumber(fast),
+    unit: '次',
+    ...(fastPrice.yuanPerKwh !== undefined && { note: `每 kWh ${formatRate(fastPrice.yuanPerKwh)}` }),
+  },
+  {
+    label: '家充',
+    value: formatNumber(charges.length - fast),
+    unit: '次',
+    note: `每 kWh ${formatRate(HOME_KWH_YUAN)}`,
+  },
+  {
+    label: '充入',
+    value: formatNumber(chargedKwh),
+    unit: 'kWh',
+    ...(averageKwhYuan !== undefined && { note: `平均每 kWh ${formatRate(averageKwhYuan)}` }),
+  },
+]
+const spendingTiles: Tile[] = [
+  { label: '用车花费', value: formatFen(spending.total), note: '不含购车' },
+  ...(distance > 0 && running.total > 0
+    ? [{ label: '开一公里', value: formatRate(running.total / 100 / (distance / 1000)), note: '不含保险' }]
+    : []),
+  ...(purchaseShare > 0
+    ? [
+        {
+          label: '含购车分摊',
+          value: formatFen(spending.total + purchaseShare),
+          note: `购车 ${formatFen(purchaseShare)}`,
+        },
+      ]
+    : []),
+]
+---
+
+{showDriving && (
+<div class="year-driving__stage">
+  <div class="year-driving__pin">
+    {
+      part === 'drive' ? (
+        <img class="year-driving__still" src={CAR_STILL.src} alt="" width={CAR_STILL.width} height={CAR_STILL.height} />
+      ) : carDays && (
+        <CarModel year={{ caption: year === undefined ? '至今' : `${year} 年`, ...carDays }} />
+      )
+    }
+    <p class="year-lead">
+      <span>
+        <span data-play="km">{formatNumber(distance / 1000)}</span><small>km</small>
+      </span>
+      <span>
+        <span data-play="driven">{drivenDays}</span><small>天开了车</small>
+      </span>
+    </p>
+    <p class="year-driving__day" aria-hidden="true" hidden>
+      <span data-play="day"></span>
+      <span data-play="charged"></span>
+      <span data-play="spent"></span>
+    </p>
+    <div class="year-driving__years">
+      {
+        heatmaps.map(({ year: at, months }) => (
+          <>
+            {heatmaps.length > 1 && (
+              <h3 class="year-driving__year" data-graph-year={at}>
+                {at}
+              </h3>
+            )}
+            <div class="year-driving" data-graph-year={at}>
+              <div class="year-driving__grid">
+                {months.map(({ month, days: monthDays }) => (
+                  <>
+                    {month % 2 === 1 && (
+                      <span class="year-driving__month" style={`--month: ${month}`} aria-hidden="true">
+                        {month}
+                        <span class="year-driving__month-unit">月</span>
+                      </span>
+                    )}
+                    {monthDays.map((cell, index) => {
+                      const style = `--month: ${month}; --day: ${index + 1}`
+                      if (cell.distanceMeters === undefined) {
+                        return (
+                          <span class="year-driving__cell" data-empty style={style} title={`${formatDay(cell.date)} 没有记录`} />
+                        )
+                      }
+                      const title = `${formatDay(cell.date)} ${cell.distanceMeters ? formatKilometers(cell.distanceMeters) : '没开'}`
+                      const outing = outingByDate.get(cell.date)
+                      const href = outing && getOutingHref(outing, cell.date)
+                      const tabbed = href !== undefined && tabbedHrefs.has(href)
+                      if (href) tabbedHrefs.add(href)
+                      return href ? (
+                        <a
+                          class="year-driving__cell"
+                          data-level={getDistanceLevel(cell.distanceMeters)}
+                          data-date={cell.date}
+                          style={style}
+                          href={href}
+                          tabindex={tabbed ? -1 : undefined}
+                          title={outing.trip ? `${title} ${outing.trip.title}` : title}
+                          aria-label={outing.trip ? `${title}，${outing.trip.title}` : title}
+                        />
+                      ) : (
+                        <span
+                          class="year-driving__cell"
+                          data-level={getDistanceLevel(cell.distanceMeters)}
+                          data-date={cell.date}
+                          style={style}
+                          title={title}
+                        />
+                      )
+                    })}
+                  </>
+                ))}
+              </div>
+            </div>
+          </>
+        ))
+      }
+    </div>
+    <div class="year-driving__legend" aria-hidden="true">
+      <span class="year-driving__readout" data-readout={farthest}>{farthest}</span>
+      <span class="year-driving__key">
+        <span>没开</span>
+        {[0, 1, 2, 3, 4].map((level) => <span class="year-driving__cell" data-level={level} />)}
+        <span>300 km+</span>
+      </span>
+    </div>
+  </div>
+</div>
+)}
+{
+  showCharging && charges.length > 0 && (
+    <>
+      <h3 class="year-driving__part" data-card-named>充电</h3>
+      <YearClock
+        hours={hours.map((hour) => hour.total)}
+        inner={hours.map((hour) => hour.ac)}
+        favorite={{ hour: busiestHour.hour, count: busiestHour.total }}
+        unit="次"
+        label={`每个小时开始的充电，最常在 ${busiestHour.hour} 点，共 ${busiestHour.total} 次`}
+      >
+        <dl class="year-driving__tiles">
+          {chargingTiles.map((tile) => (
+            <div>
+              <dt>{tile.label}</dt>
+              <dd>
+                {tile.value}
+                {tile.unit && <small>{tile.unit}</small>}
+              </dd>
+              {tile.note && <dd class="year-driving__note">{tile.note}</dd>}
+            </div>
+          ))}
+        </dl>
+        <span class="year-driving__key" aria-hidden="true">
+          <span class="year-driving__swatch is-dc" />
+          <span>快充</span>
+          <span class="year-driving__swatch is-ac" />
+          <span>家充</span>
+        </span>
+      </YearClock>
+    </>
+  )
+}
+{
+  showSpending && spending.total > 0 && (
+    <>
+      <h3 class="year-driving__part" data-card-named>花费</h3>
+      <dl class="year-driving__tiles">
+        {spendingTiles.map((tile) => (
+          <div>
+            <dt>{tile.label}</dt>
+            <dd>
+              {tile.value}
+              {tile.unit && <small>{tile.unit}</small>}
+            </dd>
+            {tile.note && <dd class="year-driving__note">{tile.note}</dd>}
+          </div>
+        ))}
+      </dl>
+      <div
+        class="year-driving__bar"
+        role="img"
+        aria-label={`花费构成：${bands.map((band) => `${band.label} ${formatFen(band.fen)}`).join('，')}`}
+      >
+        {bands.map((band, index) => (
+          <span
+            class="year-driving__band"
+            data-band={index}
+            style={`flex-grow: ${band.fen}`}
+            title={`${band.label} ${formatFen(band.fen)}`}
+          />
+        ))}
+      </div>
+      <ul class="year-driving__bands">
+        {bands.map((band, index) => (
+          <li>
+            <span class="year-driving__band year-driving__swatch" data-band={index} />
+            {band.label}
+            <span class="year-driving__amount">{formatFen(band.fen)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+{
+  showSpending && ownership && (
+    <>
+      <h3 class="year-driving__part">提车以来</h3>
+      <dl class="year-driving__tiles">
+        {ownership.map((tile) => (
+          <div>
+            <dt>{tile.label}</dt>
+            <dd>
+              {tile.value}
+              {tile.unit && <small>{tile.unit}</small>}
+            </dd>
+            {tile.note && <dd class="year-driving__note">{tile.note}</dd>}
+          </div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
+<script>
+  import { formatCarDate, formatCarSum, getCarDate, sumCarDays, type CarYear } from '@/car-model'
+
+  // The legend's readout says what the day or hour pointed at was, and goes back to its
+  // own words when the pointer leaves.
+  function initializeReadouts() {
+    for (const readout of document.querySelectorAll<HTMLElement>('.year-driving__readout')) {
+      const chart = readout.parentElement?.previousElementSibling
+      if (!chart) continue
+      const show = (event: Event) => {
+        const target = (event.target as Element).closest<HTMLElement>('[title]')
+        readout.textContent = target?.title || readout.dataset.readout || ''
+        readout.classList.toggle('is-live', Boolean(target))
+      }
+      chart.addEventListener('pointerover', show)
+      chart.addEventListener('focusin', show)
+      const reset = () => {
+        readout.textContent = readout.dataset.readout ?? ''
+        readout.classList.remove('is-live')
+      }
+      chart.addEventListener('pointerleave', reset)
+      chart.addEventListener('focusout', (event) => {
+        if (!chart.contains((event as FocusEvent).relatedTarget as Node | null)) reset()
+      })
+    }
+  }
+
+  document.addEventListener('astro:page-load', initializeReadouts)
+
+  // Where it fits on the screen and motion is welcome, the car, the year's figures and its
+  // graph hold still while the page scrolls on by a screen and a half, the year driven
+  // through a day at a time as it does: the date, what had been driven, charged and spent by
+  // then, and the graph's days lit up to it, the rest left faint, the car driving on as it
+  // goes. Scrolled back, the year goes back with it. Otherwise it all stays as the year ended.
+
+  function initializePlay() {
+    const stage = document.querySelector<HTMLElement>('.year-driving__stage')
+    const pin = stage?.querySelector<HTMLElement>('.year-driving__pin')
+    const car = stage?.querySelector<HTMLElement>('.car-model[data-year]')
+    const line = stage?.querySelector<HTMLElement>('.year-driving__day')
+    const data = car?.dataset.year
+    if (!stage || !pin || !car || !line || !data) return
+    const year = JSON.parse(data) as CarYear
+    const sums = sumCarDays(year.days)
+    const dates = year.days.map((_, index) => getCarDate(year.start, index))
+    const indexes = new Map(dates.map((date, index) => [date, index]))
+    const cells = [...stage.querySelectorAll<HTMLElement>('[data-date]')].map((cell) => ({
+      cell,
+      index: indexes.get(cell.dataset.date!) ?? -1,
+    }))
+    const field = (name: string) => stage.querySelector<HTMLElement>(`[data-play="${name}"]`)!
+    const km = field('km')
+    const driven = field('driven')
+    const day = field('day')
+    const charged = field('charged')
+    const spent = field('spent')
+    // Every year's graph, one under the other, would not fit: just the one it has got to, the
+    // date then given with its year.
+    const graphs = [...stage.querySelectorAll<HTMLElement>('[data-graph-year]')]
+    const graphYears = [...new Set(graphs.map((graph) => graph.dataset.graphYear))]
+    const several = graphYears.length > 1
+    let graphShown: string | undefined
+    const showGraph = (year?: string) => {
+      if (year === graphShown) return
+      graphShown = year
+      for (const graph of graphs) graph.hidden = year !== undefined && graph.dataset.graphYear !== year
+    }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    const controller = new AbortController()
+    let height = 0
+    let top = 0
+    let run = 0
+    let shown: number | undefined
+    let frame = 0
+
+    // At `at` days in, or the year as it ended at -1.
+    const show = (at: number) => {
+      if (at === shown) return
+      shown = at
+      const done = at === -1 || at === year.days.length - 1
+      const sum = sums.at(at)!
+      const figures = formatCarSum(sum)
+      km.textContent = figures.km
+      driven.textContent = String(sum.driven)
+      day.textContent = done ? year.caption : formatCarDate(dates[at]!, several)
+      charged.textContent = figures.charged
+      spent.textContent = figures.spent
+      for (const { cell, index } of cells) cell.toggleAttribute('data-ahead', at !== -1 && index > at)
+      if (several) showGraph(at === -1 ? undefined : dates[at]!.slice(0, 4))
+    }
+    const update = () => {
+      frame = 0
+      if (!stage.classList.contains('is-playing')) return
+      const played = Math.min(Math.max((top - stage.getBoundingClientRect().top) / run, 0), 1)
+      // For the car to drive on as the year does (src/car-model-client.ts).
+      car.dataset.played = String(played)
+      show(Math.round(played * (year.days.length - 1)))
+    }
+    // Held in the middle of the small viewport, so the address bar coming and going on a
+    // phone moves nothing; and only where it fits there, but for up to half the room kept
+    // over the car for it to be turned in, which a short window leaves off the top.
+    const measure = () => {
+      line.hidden = reduced.matches
+      // As tall as the tallest year's graph makes it.
+      height = Math.max(
+        ...graphYears.map((graphYear) => {
+          if (several) showGraph(graphYear)
+          return pin.offsetHeight
+        }),
+      )
+      const room = Number.parseFloat(getComputedStyle(car).marginTop) / 2
+      // Drawn as a picture to share (src/year-share-pictures.ts), the year as it ended.
+      const still = reduced.matches || document.documentElement.classList.contains('is-sharing')
+      shown = undefined
+      stage.style.setProperty('--pin', `${height}px`)
+      stage.classList.toggle('is-playing', !still)
+      top = Number.parseFloat(getComputedStyle(pin).top)
+      run = stage.offsetHeight - height
+      if (still || !(top >= -room)) {
+        stage.classList.remove('is-playing')
+        delete car.dataset.played
+        line.hidden = true
+        show(-1)
+      } else update()
+    }
+    addEventListener(
+      'scroll',
+      () => {
+        frame ||= requestAnimationFrame(update)
+      },
+      { passive: true, signal: controller.signal },
+    )
+    // Measured as it's first seen, then again as the car's frame takes a new size from the
+    // width and the figures theirs from the fonts; not on the pin, which the graphs it switches
+    // between would set off again, nor as the window's height changes with a phone's address
+    // bar.
+    const resized = new ResizeObserver(measure)
+    resized.observe(car)
+    void document.fonts.ready.then(() => {
+      if (!controller.signal.aborted) measure()
+    })
+    reduced.addEventListener('change', measure, { signal: controller.signal })
+    const sharing = new MutationObserver(measure)
+    sharing.observe(document.documentElement, { attributeFilter: ['class'] })
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        controller.abort()
+        resized.disconnect()
+        sharing.disconnect()
+      },
+      { once: true, signal: controller.signal },
+    )
+  }
+
+  document.addEventListener('astro:page-load', initializePlay)
+</script>
+
+<style>
+  /* Playing, the car, the figures and the graph held in the middle of the screen for a screen
+     and a half of scrolling, or at its foot where they're taller than it; its own box, so the
+     car's margins are held with it. */
+  .year-driving__stage.is-playing {
+    height: calc(var(--pin) + 150svh);
+
+    & > .year-driving__pin {
+      position: sticky;
+      top: min((100svh - var(--pin)) / 2, 100svh - var(--pin));
+    }
+  }
+
+  .year-driving__pin {
+    display: flow-root;
+  }
+
+  /* On a share card, the car's still where its model would be, smaller. */
+  .year-driving__still {
+    display: block;
+    width: 62%;
+    margin: 0 auto 0.5rem;
+  }
+
+  :global(html[data-ratio='portrait']) .year-driving__pin:not(:has(.year-driving__year)) .year-driving__still {
+    width: 100%;
+    margin-bottom: 1.5rem;
+  }
+
+  /* A square holding more than a year's days has no room for the car. */
+  :global(html[data-ratio='square']) .year-driving__pin:has(.year-driving__year) .year-driving__still {
+    display: none;
+  }
+
+  /* The day it has got to, and what had been charged and spent by then. */
+  .year-driving__day {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1em;
+    margin: -0.75rem 0 1rem;
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Playing, every year's graph but the one it has got to put away. */
+  [data-graph-year][hidden] {
+    display: none;
+  }
+
+  /* Days yet to come, faint, whatever they will have driven. */
+  .year-driving__grid > .year-driving__cell[data-ahead] {
+    background: var(--color-hover);
+  }
+
+  /* Charging, spending and owning it, each a part of its own well apart from the last. */
+  .year-driving__part {
+    margin: 3rem 0 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  /* A row of figures, each over what it counts. */
+  .year-driving__tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2.5rem;
+    margin: 0 0 1.5rem;
+    font-variant-numeric: tabular-nums;
+
+    & div {
+      display: flex;
+      flex-direction: column;
+    }
+
+    & dt {
+      color: var(--color-tx-2);
+      font-size: 0.8125rem;
+    }
+
+    & dd {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 2rem;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    & small {
+      margin-left: 0.25rem;
+      color: var(--color-tx-2);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+  }
+
+  .year-driving__tiles .year-driving__note {
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+    letter-spacing: 0;
+  }
+
+  /* What the chart's pointer is on, in the legend's empty start. */
+  .year-driving__legend .year-driving__readout {
+    margin-right: auto;
+    color: var(--color-tx-2);
+    font-variant-numeric: tabular-nums;
+    transition: color 140ms var(--ease);
+
+    &.is-live {
+      color: var(--color-tx);
+      font-weight: 500;
+    }
+  }
+
+  /* Every year's graph, one under another, each named. */
+  .year-driving__year {
+    margin: 1.25rem 0 0.375rem;
+    color: var(--color-tx-2);
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  /* A year's graph as the wall of days lays a year out: a row a month, each day placed by
+     its month and day, every other month named at its row's start, the rows too low for
+     every name. */
+  .year-driving__grid {
+    --gap: 2px;
+    display: grid;
+    grid-template-columns: auto repeat(31, minmax(0, 1fr));
+    gap: var(--gap);
+    color: var(--color-tx-3);
+    font-size: 0.625rem;
+    line-height: 1;
+  }
+
+  /* Across its own row and the next, so a name taller than a row doesn't stretch it. */
+  .year-driving__month {
+    grid-area: var(--month) / 1 / span 2;
+    align-self: center;
+    padding-right: 0.375rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    @media (width < 40rem) {
+      & .year-driving__month-unit {
+        display: none;
+      }
+    }
+  }
+
+  /* Twice as wide as tall where there's room, so twelve rows of them leave the car, the
+     figures and the graph room to be held on the screen together while the year plays; on a
+     phone, narrow and tall, square. */
+  .year-driving__grid > .year-driving__cell {
+    grid-area: var(--month) / calc(var(--day) + 1);
+
+    @media (width >= 40rem) {
+      aspect-ratio: 2;
+    }
+  }
+
+  .year-driving__cell {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 1px;
+    background: var(--color-hover);
+
+    &[data-outside] {
+      background: none;
+    }
+
+    &[data-empty] {
+      background: none;
+      box-shadow: inset 0 0 0 1px var(--color-hover);
+    }
+
+    &[data-level='1'] {
+      background: color-mix(in srgb, var(--color-tx) 20%, var(--color-hover));
+    }
+
+    &[data-level='2'] {
+      background: color-mix(in srgb, var(--color-tx) 40%, var(--color-hover));
+    }
+
+    &[data-level='3'] {
+      background: color-mix(in srgb, var(--color-tx) 65%, var(--color-hover));
+    }
+
+    &[data-level='4'] {
+      background: var(--color-tx);
+    }
+  }
+
+
+  /* What the year spent, a band a kind, the biggest darkest. */
+  .year-driving__bar {
+    display: flex;
+    gap: 2px;
+    height: 0.75rem;
+  }
+
+  .year-driving__bar .year-driving__band {
+    flex-basis: 0;
+    min-width: 2px;
+    border-radius: 1px;
+  }
+
+  .year-driving__band {
+    &[data-band='0'] {
+      background: var(--color-tx);
+    }
+
+    &[data-band='1'] {
+      background: color-mix(in srgb, var(--color-tx) 75%, var(--color-hover));
+    }
+
+    &[data-band='2'] {
+      background: color-mix(in srgb, var(--color-tx) 55%, var(--color-hover));
+    }
+
+    &[data-band='3'] {
+      background: color-mix(in srgb, var(--color-tx) 38%, var(--color-hover));
+    }
+
+    &[data-band='4'] {
+      background: color-mix(in srgb, var(--color-tx) 22%, var(--color-hover));
+    }
+
+    &[data-band='5'] {
+      background: color-mix(in srgb, var(--color-tx) 10%, var(--color-hover));
+    }
+  }
+
+  .year-driving__bands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.875rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-tx-2);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+
+    li {
+      display: flex;
+      gap: 0.375rem;
+      align-items: center;
+    }
+
+    .year-driving__swatch {
+      display: block;
+    }
+  }
+
+  .year-driving__amount {
+    color: var(--color-tx-3);
+  }
+
+  /* The clock's two parts: fast charges dark, at home light. */
+  .year-driving__swatch.is-ac {
+    background: color-mix(in srgb, var(--color-tx-3) 20%, var(--color-bg));
+  }
+
+  .year-driving__swatch.is-dc {
+    background: color-mix(in srgb, var(--color-tx-3) 45%, var(--color-bg));
+  }
+
+  .year-driving__swatch {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 1px;
+  }
+
+  a.year-driving__cell:hover {
+    outline: 1px solid var(--color-tx);
+    outline-offset: 1px;
+  }
+
+  /* On one line, or where the readout is too long for it, the key on its own under it. */
+  /* The readout, then the key at the end, on one line or, where the readout is too long
+     for both, the key whole on its own under it. */
+  .year-driving__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.75rem;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 0.75rem;
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+    white-space: nowrap;
+
+    .year-driving__cell {
+      width: 0.625rem;
+
+      @media (width >= 40rem) {
+        width: 0.75rem;
+        aspect-ratio: 2;
+      }
+    }
+  }
+
+  .year-driving__key {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+
+    & > span:first-child {
+      margin-right: 0.25rem;
+    }
+
+    & > span:last-child {
+      margin-left: 0.25rem;
+    }
+
+    & > .year-driving__swatch:first-child + span {
+      margin-right: 0.5rem;
+    }
+  }
+
+  /* Beside the charging clock, under its figures, as small as the legends. */
+  :global(.year-clock) .year-driving__key {
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+  }
+
+  /* Scrolled, where animations can follow it (the year's page): the figures rise as they
+     come up, the days are uncovered left to right, and the year's spending wipes in from
+     the left. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.year-scroll) {
+        & .year-driving__tiles > div {
+          animation-name: year-driving-rise;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 100%;
+        }
+
+        /* A year's days uncovered left to right as its graph comes up, as the wall's are: one
+           animation for the graph, not one a day, which would put hundreds on layers of their
+           own. */
+        & .year-driving__stage:not(.is-playing) .year-driving__grid {
+          animation-name: year-driving-wipe;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 50% cover 45%;
+        }
+
+        & .year-driving__bar {
+          animation-name: year-driving-wipe;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 100% cover 40%;
+        }
+      }
+    }
+  }
+
+  @keyframes year-driving-rise {
+    from {
+      opacity: 0;
+      translate: 0 1.25rem;
+    }
+  }
+
+  /* Both ends spelled out: an inset() can't ease into none, it would snap halfway. */
+  @keyframes year-driving-wipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+</style>

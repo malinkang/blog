@@ -1,0 +1,154 @@
+{
+  "$id": "https://hyoban.cc/data/schema/v3/places.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "propertyNames": {
+    "type": "string",
+    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "latitude": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
+      },
+      "longitude": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "city",
+          "town",
+          "region",
+          "food",
+          "cafe",
+          "tea",
+          "bar",
+          "dessert",
+          "shopping",
+          "supermarket",
+          "market",
+          "stay",
+          "camp",
+          "scenic",
+          "park",
+          "museum",
+          "temple",
+          "nature",
+          "leisure",
+          "show",
+          "sport",
+          "transport",
+          "station",
+          "metro",
+          "bus",
+          "airport",
+          "port",
+          "parking",
+          "charging",
+          "fuel",
+          "life",
+          "hospital",
+          "school",
+          "work",
+          "residential"
+        ]
+      },
+      "division": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "province": {
+            "type": "string",
+            "minLength": 1
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1
+          },
+          "district": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "province"
+        ],
+        "additionalProperties": {}
+      },
+      "note": {
+        "type": "string"
+      },
+      "station": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "name",
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": {}
+      },
+      "source": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "swarm",
+              "amap",
+              "tencent"
+            ]
+          },
+          "venue": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "app",
+          "venue"
+        ],
+        "additionalProperties": {}
+      },
+      "createdAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2})?(?:Z|[+-]\\d{2}:\\d{2})$"
+      }
+    },
+    "required": [
+      "name",
+      "latitude",
+      "longitude"
+    ],
+    "additionalProperties": {}
+  }
+}

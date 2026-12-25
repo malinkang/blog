@@ -1,0 +1,67 @@
+---
+import SiteFooter from '@/components/SiteFooter.astro'
+import SiteHeader from '@/components/SiteHeader.astro'
+
+interface Props {
+  description?: string | undefined
+  title?: string | undefined
+}
+
+const { description, title } = Astro.props
+---
+
+<div class="sb-page">
+  <a class="sb-page__skip" href="#main">跳到正文</a>
+  <SiteHeader />
+  <div class="sb-wrap">
+    <main class="sb-container sb-page__main" id="main" tabindex="-1">
+      {
+        title && (
+          <header class="sb-archive-head sb-page__header">
+            <h1 class="sb-article-title">{title}</h1>
+            {description && <p class="sb-archive-stats">{description}</p>}
+          </header>
+        )
+      }
+      <slot />
+    </main>
+  </div>
+  <SiteFooter />
+</div>
+
+<style>
+  .sb-page__skip {
+    position: absolute;
+    top: 0.75rem;
+    left: 1rem;
+    z-index: 50;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: var(--sb-paper);
+    box-shadow: var(--sb-shadow-card);
+  }
+
+  .sb-page__skip:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .sb-page__main {
+    min-height: 48vh;
+    outline: none;
+  }
+
+  .sb-page__header {
+    padding-top: 56px;
+    padding-bottom: 24px;
+  }
+
+  @media (max-width: 640px) {
+    .sb-page__header {
+      padding-top: 24px;
+    }
+  }
+</style>

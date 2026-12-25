@@ -1,0 +1,68 @@
+{
+  "uid": "01KW3X6VW83ZVXXHJBP0DGHRMA",
+  "at": "2026-06-27T14:45:25+08:00",
+  "end": "2026-06-27T15:50:21+08:00",
+  "place": "aranya",
+  "reachedBy": "drive",
+  "point": {
+    "lat": 39.65358,
+    "lng": 119.31629,
+    "from": "photo"
+  },
+  "parts": {
+    "text": {
+      "v": 1,
+      "text": "孩子在阿那亚海边玩水。\n海边的下午，风很舒服。"
+    },
+    "media": {
+      "v": 1,
+      "items": [
+        {
+          "uid": "01KW3X6VW834K3GR4Z842ZNXA4",
+          "alt": "到阿那亚后先去海边玩水",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8352.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw3x6vw83zvxxhjbp0dghrma/01-IMG_8352.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 958684,
+            "etag": "fad80806c2e1916494ddfa1734ec09e3",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        },
+        {
+          "uid": "01KW3X6VW80DR3NCVHNMXPTP5D",
+          "alt": "到阿那亚后先去海边玩水",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8371.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw3x6vw83zvxxhjbp0dghrma/02-IMG_8371.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 688332,
+            "etag": "e4220785d792aa384646d82cb1e4cf22",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        }
+      ]
+    }
+  },
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

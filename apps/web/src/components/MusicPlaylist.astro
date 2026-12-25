@@ -1,0 +1,459 @@
+---
+import { readNotionDiary } from '@/data/notion-diary'
+import { notionPlaybackUrl } from '@/notion-playback'
+
+const entries = readNotionDiary()
+  .filter(entry => entry.source === 'music' || entry.type === 'music')
+  .sort((first, second) => {
+    const dateOrder = second.date.localeCompare(first.date)
+    return dateOrder || second.timestamp.localeCompare(first.timestamp)
+  })
+
+const tracks = entries.flatMap((entry, index) => {
+  const track = entry.audio?.tracks?.[0]
+  if (!track?.url) return []
+  const notionPageId = track.notionPageId || entry.notionPageId || entry.id.split(':').slice(1).join(':')
+  return [{
+    index,
+    id: entry.id,
+    name: track.name || entry.title,
+    artist: track.artist || '未知艺术家',
+    url: notionPlaybackUrl(track.url, notionPageId),
+    cover: track.cover || entry.card?.cover || '',
+    lrc: track.lrc || '',
+    notionPageId,
+  }]
+})
+const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c')
+---
+
+{tracks.length > 0 && (
+  <aside class="global-music-player" data-global-music-player transition:persist="global-music-player" aria-label="全局音乐播放器">
+    <div class="global-music-player__player" data-global-music-aplayer-container>
+      <audio class="global-music-player__fallback" controls preload="none" src={tracks[0]?.url}>
+        你的浏览器不支持音频播放。
+      </audio>
+    </div>
+    <script type="application/json" data-global-music-data set:html={serializedTracks} />
+  </aside>
+)}
+
+<script>
+  import { isNotionPlaybackUrl } from '@/notion-playback'
+
+  type MusicTrack = {
+    index: number
+    id: string
+    name: string
+    artist: string
+    url: string
+    fallbackUrl?: string
+    cover?: string
+    lrc?: string
+    notionPageId?: string
+    resolvedAt?: number
+    fallbackAttempted?: boolean
+  }
+
+  type APlayerInstance = {
+    play: () => void
+    on: (event: string, callback: (...args: unknown[]) => void) => void
+    list: { switch: (index: number) => void }
+    options?: { audio?: Array<Record<string, unknown>> }
+    events?: { trigger?: (event: string, payload?: unknown) => void }
+    lrc?: { parse: (source: string) => unknown }
+  }
+
+  type APlayerConstructor = new (options: Record<string, unknown>) => APlayerInstance
+  type MusicPlayerRoot = HTMLElement & {
+    __shirebookAPlayer?: APlayerInstance
+    __shirebookMusicTracks?: MusicTrack[]
+  }
+
+  const APLAYER_CSS = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css'
+  const APLAYER_SCRIPT = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js'
+  const TRACK_RESOLUTION_TTL = 45 * 60 * 1000
+  const globalWindow = window as unknown as {
+    __shirebookMusicPlayerBound?: boolean
+    __shirebookMusicPlayerPromise?: Promise<APlayerConstructor>
+  }
+
+  function loadAPlayerStyles() {
+    if (document.querySelector(`link[href="${APLAYER_CSS}"]`)) return
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = APLAYER_CSS
+    document.head.append(link)
+  }
+
+  function loadAPlayer(): Promise<APlayerConstructor> {
+    if (globalWindow.__shirebookMusicPlayerPromise) return globalWindow.__shirebookMusicPlayerPromise
+    const existing = (window as unknown as { APlayer?: APlayerConstructor }).APlayer
+    if (existing) return Promise.resolve(existing)
+
+    globalWindow.__shirebookMusicPlayerPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = APLAYER_SCRIPT
+      script.async = true
+      script.onload = () => {
+        const constructor = (window as unknown as { APlayer?: APlayerConstructor }).APlayer
+        if (constructor) resolve(constructor)
+        else reject(new Error('APlayer 加载后未找到构造函数'))
+      }
+      script.onerror = () => reject(new Error('APlayer 脚本加载失败'))
+      document.head.append(script)
+    })
+    return globalWindow.__shirebookMusicPlayerPromise
+  }
+
+  function getRoot() {
+    return document.querySelector<MusicPlayerRoot>('[data-global-music-player]')
+  }
+
+  function getTracks(root: MusicPlayerRoot) {
+    if (root.__shirebookMusicTracks) return root.__shirebookMusicTracks
+    const source = root.querySelector<HTMLElement>('[data-global-music-data]')
+    if (!source?.textContent) return []
+    try {
+      const value: unknown = JSON.parse(source.textContent)
+      root.__shirebookMusicTracks = Array.isArray(value) ? value as MusicTrack[] : []
+    } catch {
+      root.__shirebookMusicTracks = []
+    }
+    return root.__shirebookMusicTracks
+  }
+
+  async function refreshTrack(root: MusicPlayerRoot, index: number, force = false) {
+    const tracks = getTracks(root)
+    const current = tracks[index]
+    if (!current?.notionPageId) return current
+    if (!force && isNotionPlaybackUrl(current.url)) return current
+    if (!force && current.resolvedAt && Date.now() - current.resolvedAt < TRACK_RESOLUTION_TTL) return current
+
+    try {
+      const response = await fetch(`/api/notion/music/${encodeURIComponent(current.notionPageId)}`, {
+        cache: force ? 'reload' : 'default',
+      })
+      if (!response.ok) return current
+      const fresh = await response.json() as Partial<MusicTrack>
+      if (!fresh.url) return current
+      const updated: MusicTrack = {
+        ...current,
+        url: fresh.url,
+        cover: current.cover || fresh.cover || '',
+        lrc: current.lrc || fresh.lrc || '',
+        notionPageId: current.notionPageId,
+        resolvedAt: Date.now(),
+        fallbackAttempted: false,
+      }
+      if (fresh.fallbackUrl) updated.fallbackUrl = fresh.fallbackUrl
+      tracks[index] = updated
+      return updated
+    } catch {
+      return current
+    }
+  }
+
+  function updatePlayerTrack(player: APlayerInstance, index: number, track: MusicTrack) {
+    const audio = {
+      name: track.name,
+      artist: track.artist,
+      url: track.url,
+      cover: track.cover,
+      lrc: track.lrc,
+    }
+    const playerList = player.list as { audios?: Array<Record<string, unknown>> }
+    if (playerList.audios?.[index]) playerList.audios[index] = { ...playerList.audios[index], ...audio }
+    if (player.options?.audio?.[index]) player.options.audio[index] = { ...player.options.audio[index], ...audio }
+  }
+
+  const LRC_CREDIT_PATTERN = /(编曲|制作人|作词|作曲|监制|人声|弦乐|吉他|和声|配唱|混音|母带|视觉|策划|营销|发行|制作统筹|录音棚|制作公司|OP\/SP|出品|著作权|未经许可|版权)/i
+
+  function cleanLyrics(source: string) {
+    return source
+      .split(/\r?\n/)
+      .filter((line) => {
+        const match = line.match(/^\s*\[\d{2}:\d{2}(?:\.\d{2,3})?\](.*)$/)
+        if (!match) return false
+        const text = match[1]?.trim() ?? ''
+        return Boolean(text) && !LRC_CREDIT_PATTERN.test(text)
+      })
+      .join('\n')
+  }
+
+  async function mountGlobalPlayer() {
+    const root = getRoot()
+    if (!root) return
+    loadAPlayerStyles()
+    if (root.dataset.aplayerReady === 'true') return
+    const container = root.querySelector<HTMLElement>('[data-global-music-aplayer-container]')
+    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
+    const tracks = getTracks(root)
+    if (!container || tracks.length === 0) return
+
+    try {
+      const APlayer = await loadAPlayer()
+      const player = new APlayer({
+        container,
+        mini: true,
+        fixed: true,
+        autoplay: false,
+        loop: 'all',
+        order: 'list',
+        listFolded: true,
+        listMaxHeight: '18rem',
+        preload: 'metadata',
+        volume: 0.7,
+        mutex: true,
+        lrcType: 3,
+        audio: tracks.map(({ name, artist, url, cover, lrc }) => ({ name, artist, url, cover, lrc })),
+      })
+      if (player.lrc) {
+        const originalParse = player.lrc.parse.bind(player.lrc)
+        player.lrc.parse = (source: string) => originalParse(cleanLyrics(source))
+      }
+      player.on('error', () => {
+        const index = Number((player.list as { index?: number }).index ?? 0)
+        const tracks = getTracks(root)
+        const current = tracks[index]
+        if (current?.fallbackUrl && current.url !== current.fallbackUrl && !current.fallbackAttempted) {
+          const fallbackTrack: MusicTrack = {
+            ...current,
+            url: current.fallbackUrl,
+            resolvedAt: 0,
+            fallbackAttempted: true,
+          }
+          tracks[index] = fallbackTrack
+          updatePlayerTrack(player, index, fallbackTrack)
+          player.events?.trigger?.('listswitch', { index })
+          player.list.switch(index)
+          player.play()
+          return
+        }
+        if (current?.fallbackAttempted) return
+        const currentUrl = current?.url
+        void refreshTrack(root, index, true).then((track) => {
+          if (!track) return
+          let nextTrack = track
+          if (track.url === currentUrl) {
+            if (!track.fallbackUrl || track.fallbackUrl === currentUrl) return
+            nextTrack = {
+              ...track,
+              url: track.fallbackUrl,
+              resolvedAt: 0,
+              fallbackAttempted: true,
+            }
+          }
+          tracks[index] = nextTrack
+          updatePlayerTrack(player, index, nextTrack)
+          player.events?.trigger?.('listswitch', { index })
+          player.list.switch(index)
+          player.play()
+        })
+      })
+      const info = container.querySelector<HTMLElement>('.aplayer-info')
+      const controller = info?.querySelector<HTMLElement>('.aplayer-controller')
+      const lrcWrap = container.querySelector<HTMLElement>('.aplayer-lrc')
+      if (info && controller && lrcWrap) info.insertBefore(lrcWrap, controller)
+      root.__shirebookAPlayer = player
+      root.dataset.aplayerReady = 'true'
+      fallback?.remove()
+    } catch {
+      root.dataset.aplayerFallback = 'true'
+    }
+  }
+
+  async function selectTrack(id: string) {
+    const root = getRoot()
+    if (!root) return
+    const tracks = getTracks(root)
+    const index = tracks.findIndex(track => track.id === id)
+    if (index < 0) return
+
+    if (!root.__shirebookAPlayer) await mountGlobalPlayer()
+    if (root.__shirebookAPlayer) {
+      const track = await refreshTrack(root, index)
+      if (track) updatePlayerTrack(root.__shirebookAPlayer, index, track)
+      root.__shirebookAPlayer.list.switch(index)
+      root.__shirebookAPlayer.play()
+      return
+    }
+    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
+    const track = tracks[index]
+    if (!fallback || !track) return
+    fallback.src = track.url
+    void fallback.play()
+  }
+
+  function bindGlobalPlayer() {
+    if (globalWindow.__shirebookMusicPlayerBound) return
+    globalWindow.__shirebookMusicPlayerBound = true
+    document.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const trigger = target.closest<HTMLElement>('[data-music-play-id]')
+      if (!trigger) return
+      const id = trigger.dataset.musicPlayId
+      if (!id) return
+      event.preventDefault()
+      void selectTrack(id)
+    })
+  }
+
+  bindGlobalPlayer()
+  document.addEventListener('astro:page-load', () => void mountGlobalPlayer())
+  void mountGlobalPlayer()
+</script>
+
+<style>
+  .global-music-player {
+    position: static;
+    width: 0;
+    height: 0;
+  }
+
+  .global-music-player__player {
+    min-height: 0;
+  }
+
+  .global-music-player__fallback {
+    display: none;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed) {
+    left: max(1rem, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: 25rem;
+    max-width: 25rem;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-body) {
+    left: max(1rem, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: 25rem;
+    max-width: 25rem;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed:not(.aplayer-narrow) .aplayer-body) {
+    height: 116px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed:not(.aplayer-narrow) .aplayer-pic) {
+    width: 116px;
+    height: 116px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed:not(.aplayer-narrow) .aplayer-info) {
+    position: relative;
+    height: 116px;
+    margin-left: 116px;
+    padding-top: 12px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed.aplayer-narrow) {
+    width: 66px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body) {
+    width: 66px !important;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc) {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    max-width: none;
+    height: 48px;
+    margin: 0 24px 0 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc::before),
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc::after) {
+    display: none;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc-contents) {
+    width: 100%;
+    position: relative;
+    transition: transform .45s ease-out;
+    will-change: transform;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc p) {
+    display: block !important;
+    color: var(--color-tx-2);
+    font-size: .7rem;
+    line-height: 16px !important;
+    height: 16px !important;
+    margin-left: 0 !important;
+    opacity: .38;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-lrc p.aplayer-lrc-current) {
+    color: var(--color-tx);
+    min-height: 16px !important;
+    height: 16px !important;
+    overflow: hidden;
+    opacity: 1;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed.aplayer-narrow .aplayer-lrc) {
+    display: none;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed:not(.aplayer-narrow) .aplayer-info .aplayer-music) {
+    margin-bottom: 7px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-info .aplayer-controller) {
+    position: absolute;
+    right: 7px;
+    bottom: 5px;
+    left: 10px;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-time .aplayer-icon-back),
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-time .aplayer-icon-forward),
+  .global-music-player :global(.aplayer.aplayer-fixed .aplayer-time .aplayer-icon-play) {
+    display: none !important;
+  }
+
+  .global-music-player :global(.aplayer.aplayer-fixed:not(.aplayer-narrow) .aplayer-pic) {
+    background-size: cover;
+    background-position: center;
+  }
+
+  @media (max-width: 640px) {
+    .global-music-player :global(.aplayer.aplayer-fixed) {
+      left: max(.5rem, env(safe-area-inset-left));
+      bottom: max(.5rem, env(safe-area-inset-bottom));
+      width: calc(100vw - 1rem);
+      max-width: calc(100vw - 1rem);
+    }
+
+    .global-music-player :global(.aplayer.aplayer-fixed .aplayer-body) {
+      left: max(.5rem, env(safe-area-inset-left));
+      bottom: max(.5rem, env(safe-area-inset-bottom));
+      width: calc(100vw - 1rem);
+      max-width: calc(100vw - 1rem);
+    }
+
+  }
+</style>

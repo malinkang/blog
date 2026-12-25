@@ -1,0 +1,349 @@
+package cc.hyoban.moments.sidekey
+
+import cc.hyoban.moments.plugins.PhonePlugins
+import cc.hyoban.moments.plugins.SideKeyPlugin
+
+import cc.hyoban.moments.res.*
+import cc.hyoban.moments.ui.LocalSettings
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cc.hyoban.moments.R
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import cc.hyoban.moments.ui.components.AppColors
+import cc.hyoban.moments.ui.design.Button
+import cc.hyoban.moments.ui.design.ListItem
+import cc.hyoban.moments.ui.design.ModalBottomSheet
+import cc.hyoban.moments.accessibility.ShareAccessibilityService
+import cc.hyoban.moments.ui.components.PageWidth
+import cc.hyoban.moments.ui.components.LocalTopClearance
+import cc.hyoban.moments.ui.components.SubPage
+import cc.hyoban.moments.ui.design.AlertDialog
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.OutlinedTextField
+import cc.hyoban.moments.ui.design.Text
+import cc.hyoban.moments.ui.design.TextButton
+import cc.hyoban.moments.ui.settings.SettingsGroupSpec
+import cc.hyoban.moments.ui.settings.SettingsGroupView
+import cc.hyoban.moments.ui.settings.SettingsRow
+import cc.hyoban.moments.ui.theme.Space
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+import java.text.DateFormat
+import java.util.Date
+import cc.hyoban.moments.ui.design.PermissionFact
+import cc.hyoban.moments.ui.design.PermissionSheet
+
+@Composable
+internal fun SideKeySettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val config by SideKeys.config.collectAsStateWithLifecycle()
+    val state by SideKeys.state.collectAsStateWithLifecycle()
+    val connected by ShareAccessibilityService.connected.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<String?>(null) }
+    var timing by remember { mutableStateOf(false) }
+    // A scene's sheet: its id, or "" while an app is being chosen for a new one.
+    var scene by remember { mutableStateOf<String?>(null) }
+    LifecycleResumeEffect(Unit) {
+        SideKeys.refresh()
+        onPauseOrDispose {}
+    }
+    DisposableEffect(Unit) {
+        val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
+            if (code == 712 && result == PackageManager.PERMISSION_GRANTED) SideKeys.setEnabled(true)
+        }
+        Shizuku.addRequestPermissionResultListener(listener)
+        onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
+    }
+    var explaining by remember { mutableStateOf(false) }
+    if (explaining) PermissionSheet(
+        icon = AppIcons.Key,
+        title = stringResource(Res.string.permission_side_key_title),
+        body = stringResource(Res.string.permission_side_key_body, androidx.compose.ui.res.stringResource(R.string.share_assist_service_label)),
+        facts = listOf(
+            PermissionFact(AppIcons.Refresh, stringResource(Res.string.permission_side_key_restart)),
+            PermissionFact(AppIcons.Undo, stringResource(Res.string.permission_side_key_restore)),
+        ),
+        path = stringResource(Res.string.permission_side_key_path),
+        primary = stringResource(Res.string.permission_side_key_primary),
+        external = true,
+        secondary = stringResource(Res.string.permission_not_now),
+        onPrimary = {
+            explaining = false
+            SideKeyNeeds.shizuku.open(context)
+        },
+        onDismiss = { explaining = false },
+        tag = "permission_side_key",
+    )
+    SubPage(stringResource(Res.string.side_key_title), onBack) {
+        PageWidth(maxColumns = 1) { columns ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = LocalTopClearance.current).navigationBarsPadding()
+                .padding(horizontal = columns.margin).padding(bottom = Space.xl)) {
+                SettingsGroupView(SettingsGroupSpec(null, stringResource(Res.string.side_key_note), listOf(
+                    SettingsRow.Switch(AppIcons.Phone, stringResource(Res.string.side_key_enabled), "sidekey_enabled", config.enabled,
+                        // Off or listening, the switch says so; only what's in the way is written.
+                        supporting = state.phase.takeIf { it != SideKeyPhase.OFF && it != SideKeyPhase.RUNNING }?.let { stringResource(it.label) }) {
+                        // Turned on with Shizuku or the service still missing, the sheet says what it needs first (35).
+                        if (!config.enabled && (!connected || !SideKeyNeeds.shizuku.given(context))) explaining = true
+                        SideKeys.setEnabled(!config.enabled)
+                    },
+                )))
+                // What it needs, each with where it stands, the way to the system's own settings at its end.
+                SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.side_key_needs), null, buildList<SettingsRow> {
+                    // As its plugin declares them; one with words for where it stands says so.
+                    PhonePlugins.needsOf(SideKeyPlugin).forEach { need ->
+                        val words = if (need.allowed == null && need.why == null) null
+                            else if (if (need === SideKeyNeeds.accessibility) connected else need.given(context)) need.allowed else need.why
+                        add(SettingsRow.External(need.icon, stringResource(need.title), need.key, supporting = words?.let { stringResource(it) }) {
+                            need.open(context)
+                        })
+                    }
+                    if (state.phase == SideKeyPhase.NEEDS_PERMISSION) add(SettingsRow.Action(AppIcons.Check, stringResource(Res.string.side_key_grant), "sidekey_grant") {
+                        try { Shizuku.requestPermission(712) }
+                        catch (_: Exception) { Toast.makeText(context, textOf(Res.string.side_key_needs_shizuku), Toast.LENGTH_LONG).show() }
+                    })
+                }))
+                SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.side_key_gestures), null,
+                    SideKeys.gestures.map { gesture ->
+                        SettingsRow.Value(AppIcons.Sliders, stringResource(SideKeyActions.gestureLabel(gesture)), "sidekey_$gesture",
+                            actionLabel(config.actions[gesture] ?: "none", config.labels[gesture].orEmpty()), maxLines = Int.MAX_VALUE) { editing = gesture }
+                    }))
+                SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.side_key_scenes), stringResource(Res.string.side_key_scenes_note), buildList<SettingsRow> {
+                    config.scenes.forEach { item ->
+                        add(SettingsRow.Value(AppIcons.Sliders, sceneName(item),
+                            "sidekey_scene_${item.id}", sceneSummary(item), maxLines = Int.MAX_VALUE) { scene = item.id })
+                    }
+                    add(SettingsRow.Action(AppIcons.Plus, stringResource(Res.string.side_key_add_scene), "sidekey_add_scene") { scene = "" })
+                }))
+                SettingsGroupView(SettingsGroupSpec(null, stringResource(Res.string.side_key_timing_note), listOf(
+                    SettingsRow.Value(AppIcons.Clock, stringResource(Res.string.side_key_timing), "sidekey_timing",
+                        stringResource(Res.string.side_key_timing_value, config.doubleMs, config.longMs), maxLines = Int.MAX_VALUE) { timing = true },
+                )))
+                val gesture = state.lastGesture
+                SettingsGroupView(SettingsGroupSpec(stringResource(Res.string.side_key_last), null, listOf(
+                    SettingsRow.Lines(
+                        if (gesture != null) stringResource(SideKeyActions.gestureLabel(gesture)) else stringResource(Res.string.side_key_no_last),
+                        listOfNotNull(
+                            if (gesture != null && state.lastTime != null) listOfNotNull(
+                                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.lastTime!!)),
+                                config.scenes.firstOrNull { it.id == state.lastScene }?.let { sceneName(it) },
+                                state.lastAction?.let { actionLabel(it, state.lastLabel) },
+                            ).joinToString(" ") else null,
+                            state.message,
+                            if (state.restorePending) stringResource(Res.string.side_key_restore_pending) else null,
+                        ),
+                    ),
+                )))
+            }
+        }
+    }
+    editing?.let { gesture ->
+        val current = config.actions[gesture] ?: "none"
+        ActionSheet(stringResource(SideKeyActions.gestureLabel(gesture)), current, onDismiss = { editing = null }) { action, label ->
+            SideKeys.setAction(gesture, action, label.orEmpty()); editing = null
+        }
+    }
+    scene?.let { id ->
+        SceneSheet(config, id.ifEmpty { null }, onDismiss = { scene = null }, onAdded = { scene = it })
+    }
+    if (timing) TimingPicker(config, onDismiss = { timing = false }) { double, long -> SideKeys.setTiming(double, long); timing = false }
+}
+
+@Composable
+private fun actionLabel(action: String, label: String): String = when {
+    action.startsWith("app:") -> label.ifEmpty { action.substringAfter(':') }
+    action.startsWith("uri:") -> action.substringAfter(':')
+    else -> stringResource(SideKeyActions.choices[action] ?: Res.string.side_key_none)
+}
+
+@Composable
+private fun sceneName(scene: SideKeyScene): String =
+    scene.name.ifEmpty { scene.id.substringAfter(':') }
+
+/** The gestures a scene changes, each with its action, or that it follows the defaults. */
+@Composable
+private fun sceneSummary(scene: SideKeyScene): String {
+    val changed = SideKeys.gestures.filter { it in scene.actions }
+    if (changed.isEmpty()) return stringResource(Res.string.side_key_scene_follows)
+    return changed.map { "${stringResource(SideKeyActions.gestureLabel(it))} ${actionLabel(scene.actions.getValue(it), scene.labels[it].orEmpty())}" }
+        .joinToString(" ")
+}
+
+/**
+ * What a gesture does, chosen in a sheet over the page, the one it does now marked: an action, or
+ * an app searched for or a link typed in the same sheet, never a page further down.
+ */
+@Composable
+private fun ActionSheet(title: String, current: String, onDismiss: () -> Unit, onPick: (String, String?) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.sheet, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+        Text(title, style = AppTheme.typography.title, modifier = Modifier.padding(horizontal = Space.gutter).semantics { heading() })
+        ActionChoices(current, null) { action, label -> onPick(checkNotNull(action), label) }
+    }
+}
+
+/**
+ * The actions to choose from, with [follow], the default's own, first when a scene can leave the
+ * gesture to it: picking that gives a null action.
+ */
+@Composable
+private fun ColumnScope.ActionChoices(current: String?, follow: String?, onPick: (String?, String?) -> Unit) {
+    var mode by remember { mutableStateOf("actions") }
+    when (mode) {
+        "actions" -> Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
+            // A module's actions only while it is on (记录项); a gesture bound to one keeps it.
+            val settings = LocalSettings.current
+            val choices = SideKeyActions.choices.filterKeys { value ->
+                PhonePlugins.sideKeyOwner(value)?.shownWith(settings::isOn) ?: true
+            }.map { (value, label) -> value to stringResource(label) }
+            val items = if (follow != null) listOf(null to stringResource(Res.string.side_key_follow_value, follow)) + choices else choices
+            SettingsGroupView(SettingsGroupSpec(null, null, items.map { (value, label) ->
+                val chosen = current == value || value != null && current?.startsWith("$value:") == true && (value == "app" || value == "uri")
+                SettingsRow.Radio(label, "sidekey_action_${value ?: "follow"}", chosen) {
+                    if (value == "app" || value == "uri") mode = value else onPick(value, null)
+                }
+            }))
+        }
+        "app" -> AppList(Modifier.weight(1f, fill = false)) { pkg, label -> onPick("app:$pkg", label) }
+        else -> LinkField(current?.takeIf { it.startsWith("uri:") }?.substringAfter(':').orEmpty()) { link -> onPick("uri:$link", null) }
+    }
+}
+
+/**
+ * A scene's three gestures in one sheet, each switching the sheet to its actions; with no [id], an
+ * app chosen first for a new scene. An app's scene ends with removing it.
+ */
+@Composable
+private fun SceneSheet(config: SideKeyConfig, id: String?, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
+    var gesture by remember(id) { mutableStateOf<String?>(null) }
+    val scene = config.scenes.firstOrNull { it.id == id }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = AppColors.sheet, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+        val title = when {
+            scene == null -> stringResource(Res.string.side_key_add_scene)
+            gesture == null -> sceneName(scene)
+            else -> "${sceneName(scene)} ${stringResource(SideKeyActions.gestureLabel(gesture!!))}"
+        }
+        Text(title, style = AppTheme.typography.title, modifier = Modifier.padding(horizontal = Space.gutter).semantics { heading() })
+        val current = gesture
+        when {
+            scene == null -> AppList(Modifier.weight(1f, fill = false)) { pkg, label -> onAdded(SideKeys.addAppScene(pkg, label)) }
+            current == null -> Column(Modifier.padding(bottom = Space.l)) {
+                SettingsGroupView(SettingsGroupSpec(null, null, SideKeys.gestures.map { item ->
+                    val default = actionLabel(config.actions[item] ?: "none", config.labels[item].orEmpty())
+                    SettingsRow.Value(
+                        null, stringResource(SideKeyActions.gestureLabel(item)), "sidekey_scene_$item",
+                        scene.actions[item]?.let { actionLabel(it, scene.labels[item].orEmpty()) }
+                            ?: stringResource(Res.string.side_key_follow_value, default),
+                        maxLines = Int.MAX_VALUE,
+                    ) { gesture = item }
+                }))
+                TextButton(onClick = { SideKeys.removeAppScene(scene.id); onDismiss() },
+                    modifier = Modifier.padding(horizontal = Space.gutter - 12.dp).testTag("sidekey_remove_scene")) {
+                    Text(stringResource(Res.string.side_key_remove_scene))
+                }
+            }
+            else -> ActionChoices(scene.actions[current], actionLabel(config.actions[current] ?: "none", config.labels[current].orEmpty())) { action, label ->
+                SideKeys.setSceneAction(scene.id, current, action, label.orEmpty()); gesture = null
+            }
+        }
+    }
+}
+
+private data class LaunchableApp(val packageName: String, val label: String)
+
+/** The apps that can be opened, searched as typed. */
+@Composable
+private fun AppList(modifier: Modifier, onPick: (String, String) -> Unit) {
+    val context = LocalContext.current
+    val query = rememberTextFieldState()
+    val apps by produceState<List<LaunchableApp>>(emptyList()) {
+        value = withContext(Dispatchers.IO) {
+            context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { LaunchableApp(it.activityInfo.packageName, it.loadLabel(context.packageManager).toString()) }
+                .distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+        }
+    }
+    val duplicates = remember(apps) { apps.groupingBy { it.label }.eachCount().filterValues { it > 1 }.keys }
+    Column(modifier.padding(top = Space.l, bottom = Space.l)) {
+        OutlinedTextField(query, label = { Text(stringResource(Res.string.side_key_search_apps)) }, lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter).testTag("sidekey_app_search"))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = Space.s)) {
+            val search = query.text.toString()
+            apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }.forEach { app ->
+                ListItem(
+                    headlineContent = { Text(app.label) },
+                    supportingContent = if (app.label in duplicates) {
+                        { Text(app.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    } else null,
+                    modifier = Modifier.clickable { onPick(app.packageName, app.label) }.padding(horizontal = Space.gutter - 16.dp),
+                )
+            }
+        }
+    }
+}
+
+/** A link or an app's URI typed in, saved once it is one. */
+@Composable
+private fun LinkField(initial: String, onPick: (String) -> Unit) {
+    val value = rememberTextFieldState(initial)
+    var error by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { snapshotFlow { value.text.toString() }.drop(1).collect { error = false } }
+    Column(Modifier.fillMaxWidth().padding(start = Space.gutter, end = Space.gutter, top = Space.l, bottom = Space.l)) {
+        OutlinedTextField(value, label = { Text(stringResource(Res.string.side_key_uri_label)) },
+            isError = error, supportingText = if (error) ({ Text(stringResource(Res.string.side_key_invalid_uri)) }) else null,
+            lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth().testTag("sidekey_uri"))
+        Button(onClick = { val link = value.text.toString().trim(); if (SideKeyActions.validLink(link)) onPick(link) else error = true },
+            modifier = Modifier.align(Alignment.End).padding(top = Space.l)) {
+            Text(stringResource(Res.string.action_save))
+        }
+    }
+}
+
+@Composable
+private fun TimingPicker(config: SideKeyConfig, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+    val double = rememberTextFieldState(config.doubleMs.toString())
+    val long = rememberTextFieldState(config.longMs.toString())
+    var error by remember { mutableStateOf(false) }
+    LaunchedEffect(double, long) { snapshotFlow { double.text.toString() to long.text.toString() }.drop(1).collect { error = false } }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.side_key_timing)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            OutlinedTextField(double, label = { Text(stringResource(Res.string.side_key_double_time)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), lineLimits = TextFieldLineLimits.SingleLine, isError = error)
+            OutlinedTextField(long, label = { Text(stringResource(Res.string.side_key_long_time)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), lineLimits = TextFieldLineLimits.SingleLine, isError = error)
+            if (error) Text(stringResource(Res.string.side_key_invalid_timing), style = AppTheme.typography.caption)
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val d = double.text.toString().toIntOrNull(); val l = long.text.toString().toIntOrNull()
+        if (d != null && l != null && d in 150..600 && l in 400..2000) onPick(d, l) else error = true
+    }) { Text(stringResource(Res.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } })
+}

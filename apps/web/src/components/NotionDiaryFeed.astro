@@ -1,0 +1,40 @@
+---
+import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
+import { readNotionDiary } from '@/data/notion-diary'
+
+const entries = readNotionDiary()
+---
+
+<section class="notion-diary-feed" aria-label="生活记录">
+  {
+    entries.length === 0 ? (
+      <p class="notion-diary-feed__empty">还没有同步到 Notion 记录。</p>
+    ) : (
+      <ol class="notion-diary-feed__list">
+        {entries.map(entry => (
+          <li><NotionDiaryRecord entry={entry} /></li>
+        ))}
+      </ol>
+    )
+  }
+</section>
+
+<style>
+  .notion-diary-feed {
+    margin: 1.25rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--color-border);
+  }
+  .notion-diary-feed__empty {
+    margin: 0;
+    color: var(--color-tx-3);
+    font-size: .85rem;
+  }
+  .notion-diary-feed__list {
+    display: grid;
+    gap: .6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

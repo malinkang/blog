@@ -1,0 +1,113 @@
+package cc.hyoban.moments.ui.feed
+
+
+import cc.hyoban.moments.res.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import cc.hyoban.moments.ui.design.AppIcons
+import cc.hyoban.moments.ui.design.FilterChip
+import cc.hyoban.moments.ui.design.FilterChipDefaults
+import cc.hyoban.moments.ui.design.Icon
+import cc.hyoban.moments.ui.design.AppTheme
+import cc.hyoban.moments.ui.design.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.stringResource
+import cc.hyoban.moments.data.spec.MomentRecord
+import cc.hyoban.moments.ui.format.formatMonthOnly
+import cc.hyoban.moments.ui.theme.Space
+
+// Narrowing the Moments to a year, and within it to a month: a row of the years there
+// are Moments in, and under it, once a year is chosen, the months of that year that have
+// them. Each row starts with the choice of all.
+
+/** The year and month the Moments are narrowed to; null for all. */
+@Immutable
+data class TimeFilter(val year: Int? = null, val month: Int? = null) {
+    fun matches(moment: MomentRecord): Boolean {
+        val date = moment.occurredAt
+        return (year == null || date.take(4).toInt() == year) &&
+            (month == null || date.substring(5, 7).toInt() == month)
+    }
+}
+
+/** The Moments [filter] lets through. */
+fun List<MomentRecord>.filtered(filter: TimeFilter): List<MomentRecord> =
+    if (filter == TimeFilter()) this else filter(filter::matches)
+
+/** The years with Moments, newest first. */
+fun yearsOf(moments: List<MomentRecord>): List<Int> =
+    moments.map { it.occurredAt.take(4).toInt() }.distinct().sortedDescending()
+
+/** The months of [year] with Moments, latest first. */
+fun monthsOf(moments: List<MomentRecord>, year: Int): List<Int> =
+    moments.filter { it.occurredAt.take(4).toInt() == year }.map { it.occurredAt.substring(5, 7).toInt() }.distinct().sortedDescending()
+
+/**
+ * The rows of chips choosing [filter] from [years] and, for the year chosen, [months], each
+ * row 8dp under the one over it, as the kinds' row above them is.
+ */
+@Composable
+fun TimeFilterRows(filter: TimeFilter, years: List<Int>, months: List<Int>, onChange: (TimeFilter) -> Unit) {
+    Column(Modifier.padding(top = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        ChipRow(
+            "year_",
+            listOf(null) + years,
+            selected = filter.year,
+            label = { it?.let { year -> stringResource(Res.string.filter_year, year) } ?: stringResource(Res.string.filter_all) },
+            onSelect = { onChange(TimeFilter(year = it)) },
+        )
+        AnimatedVisibility(
+            filter.year != null && months.size > 1,
+            enter = fadeIn(AppTheme.motionScheme.defaultEffectsSpec()) + expandVertically(AppTheme.motionScheme.defaultSpatialSpec()),
+            exit = fadeOut(AppTheme.motionScheme.defaultEffectsSpec()) + shrinkVertically(AppTheme.motionScheme.defaultSpatialSpec()),
+        ) {
+            ChipRow(
+                "month_",
+                listOf(null) + months,
+                selected = filter.month,
+                label = { it?.let { month -> formatMonthOnly(month) } ?: stringResource(Res.string.filter_whole_year) },
+                onSelect = { onChange(filter.copy(month = it)) },
+            )
+        }
+    }
+}
+
+/** Each chip tagged [tag] and its year or month, or `all`, in a row that scrolls sideways. */
+@Composable
+private fun ChipRow(tag: String, options: List<Int?>, selected: Int?, label: @Composable (Int?) -> String, onSelect: (Int?) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Space.gutter),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        items(options, key = { it ?: -1 }) { option -> OptionChip(tag, option, selected, label, onSelect) }
+    }
+}
+
+/** One year or month, on the accent's soft tint with a check when chosen, as the kinds above are. */
+@Composable
+private fun OptionChip(tag: String, option: Int?, selected: Int?, label: @Composable (Int?) -> String, onSelect: (Int?) -> Unit) {
+    FilterChip(
+        selected = option == selected,
+        onClick = { onSelect(option) },
+        label = { Text(label(option), style = AppTheme.typography.label) },
+        leadingIcon = if (option == selected) ({ SelectedCheck() }) else null,
+        modifier = Modifier.testTag("$tag${option ?: "all"}"),
+    )
+}
+
+/** The check before a chosen chip's words: a second sign of the choice besides its tint. */
+@Composable
+fun SelectedCheck() = Icon(AppIcons.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))

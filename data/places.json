@@ -1,0 +1,38 @@
+{
+  "beijing-station": {
+    "name": "北京站",
+    "latitude": 39.9021,
+    "longitude": 116.421,
+    "kind": "station",
+    "division": {
+      "code": "110101",
+      "province": "北京市",
+      "city": "北京市",
+      "district": "东城区"
+    }
+  },
+  "changli-station": {
+    "name": "昌黎站",
+    "latitude": 39.7029,
+    "longitude": 119.1614,
+    "kind": "station",
+    "division": {
+      "code": "130322",
+      "province": "河北省",
+      "city": "秦皇岛市",
+      "district": "昌黎县"
+    }
+  },
+  "aranya": {
+    "name": "阿那亚",
+    "latitude": 39.65358,
+    "longitude": 119.31629,
+    "kind": "scenic",
+    "division": {
+      "code": "130322",
+      "province": "河北省",
+      "city": "秦皇岛市",
+      "district": "昌黎县"
+    }
+  }
+}

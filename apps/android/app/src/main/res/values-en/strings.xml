@@ -1,0 +1,22 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="widget_memory_name">On this day</string>
+    <string name="widget_memory_description">A Moment from this day in an earlier year, or one at random</string>
+    <string name="widget_trip_name">Trip</string>
+    <string name="widget_trip_description">The trip under way, or the last one</string>
+    <string name="widget_preview_memory_eyebrow">3 years ago today</string>
+    <string name="widget_preview_memory_title">A bookshop by the sea, finally my turn</string>
+    <string name="widget_preview_memory_subtitle">Qingdao</string>
+    <string name="widget_preview_trip_eyebrow">Day 2 of 5</string>
+    <string name="widget_preview_trip_title">Road trip to the northeast</string>
+    <string name="widget_preview_trip_subtitle">15 Moments</string>
+    <string name="widget_heatmap_name">Heatmap</string>
+    <string name="widget_heatmap_description">A square a day: Moments, spending or footprints, deeper for more</string>
+    <string name="widget_heatmap_moments">Moments</string>
+    <!-- The range, then the days or the distance: Last 26 weeks · 84 days. -->
+    <string name="widget_preview_heatmap_summary">Last 26 weeks · 84 days</string>
+    <string name="share_as_moment">Write a Moment</string>
+    <string name="share_to_ledger">Import to ledger</string>
+    <string name="share_assist_service_description">Sharing: only during an assisted share started in Here, reads the target app and runs its adapted steps. Stops before sending and does not store chat content. Currently supports Telegram and Threads photo shares and Instagram post captions, stopping if unfinished in time.\n\nAuto bills: once turned on in the ledger settings, reads the payment and bill pages WeChat and Alipay show, and reminds you in a notification to add the bill. It only reads, never taps or types, keeps nothing of the page and sends nothing off the phone.</string>
+    <string name="quick_bill_tile_label">AI bill</string>
+    <string name="share_assist_service_label">Share and ledger assistant (experimental)</string>
+</resources>

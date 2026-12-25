@@ -1,0 +1,12 @@
+{
+  "uid": "01KW9JVPM0KKC7CRE1D0PRNHH8",
+  "at": "2026-06-29T19:40:00+08:00",
+  "place": "beijing-station",
+  "order": 5,
+  "parts": {},
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

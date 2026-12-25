@@ -1,0 +1,51 @@
+---
+import { countPostWords, getSortedPosts } from '@/utils'
+import { site } from '@/site-config'
+
+const posts = await getSortedPosts()
+const postCount = posts.length
+const wordCount = posts.reduce((total, post) => total + countPostWords(post.body ?? ''), 0)
+const currentYear = new Date().getFullYear()
+const socialIcons = new Set([
+  'i-simple-icons-github',
+  'i-simple-icons-x',
+  'i-simple-icons-telegram',
+  'i-simple-icons-instagram',
+  'i-simple-icons-bilibili',
+])
+const socialLinks = [
+  ...site.links.filter(link => socialIcons.has(link.icon)),
+  { href: 'https://www.douban.com/', label: '豆瓣', icon: 'i-simple-icons-douban' },
+]
+---
+
+<footer class="sb-footer">
+  <div class="sb-container">
+    <div class="sb-footer-inner">
+      <div class="sb-footer-row sb-footer-meta">
+        <span>© 2023–{currentYear} {site.author} · {postCount} 篇 · {(wordCount / 10000).toFixed(1)} 万字 · 禁止转载</span>
+        <nav class="sb-footer-socials" aria-label="社交媒体">
+          {socialLinks.map(link => (
+            <a href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label}>
+              <span class={link.icon} aria-hidden="true" />
+            </a>
+          ))}
+        </nav>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<button class="sb-to-top" type="button" aria-label="回到顶部">
+  <span class="i-lucide-arrow-up" aria-hidden="true" />
+</button>
+
+<script is:inline>
+  (() => {
+    const toTop = document.querySelector('.sb-to-top')
+    const toggle = () => toTop?.classList.toggle('is-shown', window.scrollY > window.innerHeight * 0.65)
+    toggle()
+    window.addEventListener('scroll', toggle, { passive: true })
+    toTop?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }))
+  })()
+</script>

@@ -1,0 +1,124 @@
+---
+import SitePage from '@/components/SitePage.astro'
+import type { PostEntry } from '@/utils'
+
+interface Term {
+  name: string
+  description?: string | undefined
+  posts: PostEntry[]
+}
+
+interface Props {
+  title: string
+  lead?: string | undefined
+  terms: Term[]
+  activeName?: string | undefined
+}
+
+const { title, lead, terms, activeName } = Astro.props
+const active = terms.find(term => term.name === activeName) ?? terms[0]
+const formatDay = (date: Date) => `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
+const yearsFor = (term: Term) => [...Map.groupBy(term.posts, post => post.data.pubDate.getFullYear())]
+  .sort(([first], [second]) => second - first)
+---
+
+<SitePage>
+  <div class="sb-container sb-narrow sb-terms-page" data-term-page data-default-term={active?.name ?? ''}>
+    <header class="sb-terms-head">
+      <h1 class="sb-terms-title">{title}</h1>
+      {lead && <p class="sb-terms-lead">{lead}</p>}
+    </header>
+    <nav class="sb-terms-tabs" aria-label={title} role="tablist">
+      {terms.map(term => (
+        <a class="sb-terms-tab" href={`?term=${encodeURIComponent(term.name)}`} data-term-tab={term.name} role="tab" aria-selected={term.name === active?.name} aria-current={term.name === active?.name ? 'page' : undefined}>
+          {term.name}<b>{term.posts.length}</b>
+        </a>
+      ))}
+    </nav>
+    {terms.map((term, index) => {
+      const years = yearsFor(term)
+      return (
+        <section class="sb-terms-panel" id={`term-panel-${index}`} data-term-panel={term.name} role="tabpanel" aria-label={term.name} hidden={term.name !== active?.name}>
+          <div class="sb-terms-panel-head">
+            <h2>{term.name}</h2>
+            <span>{term.posts.length} 篇</span>
+          </div>
+          {term.description && <p class="sb-terms-desc">{term.description}</p>}
+          {years.map(([year, yearPosts]) => (
+            <section class="sb-year">
+              <h2 class="sb-year-title">{year}<span>{yearPosts.length}</span></h2>
+              <ul class="sb-postlist">
+                {yearPosts.map(post => {
+                  return (
+                    <li>
+                      <a href={`/${post.data.link}/`}>
+                        <time datetime={post.data.pubDate.toISOString()}>{formatDay(post.data.pubDate)}</time>
+                        <span class="sb-postlist-text">
+                        <span class="sb-postlist-title">{post.data.title}</span>
+                          <span class="sb-postlist-desc">{post.data.description}</span>
+                        </span>
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </section>
+      )
+    })}
+  </div>
+</SitePage>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookTermsBooted'
+    const cleanupKey = '__shirebookTermsCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeTerms = () => {
+      window[cleanupKey]?.()
+      const page = document.querySelector('[data-term-page]')
+      if (!page) return
+      const tabs = [...page.querySelectorAll('[data-term-tab]')]
+      const panels = [...page.querySelectorAll('[data-term-panel]')]
+      if (!tabs.length || !panels.length) return
+
+      const controller = new AbortController()
+      const setTerm = (requested, updateUrl) => {
+        const selectedTab = tabs.find(tab => tab.dataset.termTab === requested) ?? tabs[0]
+        const selected = selectedTab.dataset.termTab ?? ''
+        tabs.forEach(tab => {
+          const isSelected = tab === selectedTab
+          tab.setAttribute('aria-selected', String(isSelected))
+          if (isSelected) tab.setAttribute('aria-current', 'page')
+          else tab.removeAttribute('aria-current')
+        })
+        panels.forEach(panel => { panel.hidden = panel.dataset.termPanel !== selected })
+        if (updateUrl) {
+          const url = new URL(window.location.href)
+          url.searchParams.set('term', selected)
+          window.history.pushState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+        }
+      }
+
+      tabs.forEach(tab => tab.addEventListener('click', event => {
+        event.preventDefault()
+        setTerm(tab.dataset.termTab, true)
+      }, { signal: controller.signal }))
+      window.addEventListener('popstate', () => {
+        setTerm(new URL(window.location.href).searchParams.get('term'), false)
+      }, { signal: controller.signal })
+      setTerm(new URL(window.location.href).searchParams.get('term') ?? page.dataset.defaultTerm, false)
+
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeTerms)
+    initializeTerms()
+  })()
+</script>

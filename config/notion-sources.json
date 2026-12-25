@@ -1,0 +1,69 @@
+{
+  "timezone": "Asia/Shanghai",
+  "output": "data/notion-diary.json",
+  "assetDirectory": "apps/web/public/notion-diary/covers",
+  "sources": [
+    {
+      "id": "douban",
+      "enabled": true,
+      "category": "影视",
+      "databases": [
+        {
+          "id": "movie",
+          "databaseId": "2bc86019-c92c-81fd-b831-c701575f1cd2",
+          "type": "media",
+          "category": "电影"
+        },
+        {
+          "id": "drama",
+          "databaseId": "2bc86019-c92c-81e3-96ee-e467d20a7fa3",
+          "dataSourceId": "2bc86019-c92c-8153-993b-000bc08348d0",
+          "type": "media",
+          "category": "电视剧"
+        },
+        {
+          "id": "book",
+          "databaseId": "2bc86019-c92c-81c3-badb-c564571e40a0",
+          "dataSourceId": "2bc86019-c92c-8176-b6f8-000b3c5af654",
+          "type": "reading",
+          "category": "读书"
+        }
+      ]
+    },
+    {
+      "id": "weread",
+      "enabled": true,
+      "templatePageId": "407dab5d791f814c9660f567c4815111",
+      "category": "读书",
+      "databases": [
+        {
+          "id": "bookshelf",
+          "databaseId": "970dab5d-791f-8320-b9d3-8137cef6d4cd",
+          "dataSourceId": "94bdab5d-791f-83c7-a794-8796cde9c28d",
+          "type": "reading",
+          "category": "读书"
+        }
+      ]
+    },
+    {
+      "id": "music",
+      "enabled": true,
+      "category": "音乐",
+      "relatedDatabases": [
+        {
+          "id": "artist",
+          "databaseId": "43286019-c92c-8389-9984-817c1483b070",
+          "dataSourceId": "93e86019-c92c-8341-aebf-87586f6c5741"
+        }
+      ],
+      "databases": [
+        {
+          "id": "music",
+          "databaseId": "7b386019-c92c-83d2-88a7-01f96a2105d3",
+          "dataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+          "type": "music"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  getReferencedAssetFiles,
+  getReferencedR2Objects,
+  readMomentRecords,
+} from './lib/moment-assets.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const config = JSON.parse(await readFile(join(root, 'site.config.json'), 'utf8')).assets
+const options = parseArguments(process.argv.slice(2))
+const records = await readMomentRecords()
+const objects = getReferencedR2Objects(records)
+const blankAltIds = []
+
+for (const record of records) {
+  const directFiles = new Set()
+
+  for (const media of record.moment.media) {
+    assert.ok(
+      !directFiles.has(media.file),
+      `Duplicate media reference in ${record.id}: ${media.file}`,
+    )
+    directFiles.add(media.file)
+    validateAsset(record, media.file, media.type === 'video' ? 'video' : 'image')
+
+    if (media.type === 'live-photo') {
+      validateAsset(record, media.video, 'video')
+    }
+
+    if (!record.moment.hidden && media.alt.trim() === '') {
+      blankAltIds.push(`${record.id}/${media.file}`)
+    }
+
+    if (media.type === 'video' && media.poster) {
+      assert.notEqual(media.poster, media.file, `Video poster matches video in ${record.id}`)
+      validateAsset(record, media.poster, 'image')
+    }
+  }
+
+  assert.deepEqual(
+    new Set(Object.keys(record.assets)),
+    getReferencedAssetFiles(record),
+    `Unreferenced or missing asset metadata in ${record.id}`,
+  )
+}
+
+if (options.remote) {
+  await auditRemoteObjects(objects)
+}
+
+console.log(
+  `Moment audit passed: ${records.length} document(s), ${objects.length} R2 object(s)` +
+    `${options.remote ? ', remote metadata verified' : ''}.`,
+)
+
+if (blankAltIds.length > 0) {
+  console.warn(
+    `Accessibility warning: ${blankAltIds.length} visible media item(s) have empty alt text.` +
+      ' Existing entries remain valid; changed visible Moments must fix them.',
+  )
+}
+
+function validateAsset(record, file, type) {
+  assert.equal(basename(file), file, `Asset filename must not contain a path: ${record.id}/${file}`)
+  assert.match(
+    file,
+    /^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+$/,
+    `Unsafe asset filename: ${record.id}/${file}`,
+  )
+  const metadata = record.assets[file]
+
+  assert.ok(metadata, `Missing metadata for moments/${record.id}/${file}`)
+  assert.ok(Number.isInteger(metadata.bytes) && metadata.bytes > 0)
+  assert.match(metadata.etag, /^[a-f0-9]{32}$/)
+  assert.match(metadata.contentType, type === 'image' ? /^image\// : /^video\//)
+
+  if (type === 'image') {
+    assert.ok(Number.isInteger(metadata.width) && metadata.width > 0)
+    assert.ok(Number.isInteger(metadata.height) && metadata.height > 0)
+
+    const widths = []
+
+    for (const variant of metadata.variants ?? []) {
+      assert.notEqual(variant, file, `Image lists itself as a variant: ${record.id}/${file}`)
+      const variantMetadata = record.assets[variant]
+
+      assert.ok(variantMetadata, `Missing variant metadata: ${record.id}/${variant}`)
+      assert.equal(
+        variantMetadata.variants,
+        undefined,
+        `Nested variants are not allowed: ${record.id}/${variant}`,
+      )
+      assert.match(variantMetadata.contentType, /^image\//)
+      assert.ok(Number.isInteger(variantMetadata.width) && variantMetadata.width > 0)
+      assert.ok(Number.isInteger(variantMetadata.height) && variantMetadata.height > 0)
+      assert.ok(
+        variantMetadata.width < metadata.width,
+        `Variant is not narrower than source: ${record.id}/${variant}`,
+      )
+      assert.ok(
+        Math.abs(
+          variantMetadata.height -
+            Math.round((variantMetadata.width * metadata.height) / metadata.width),
+        ) <= 1,
+        `Variant aspect ratio mismatch: ${record.id}/${variant}`,
+      )
+      widths.push(variantMetadata.width)
+    }
+
+    assert.equal(new Set(metadata.variants ?? []).size, (metadata.variants ?? []).length)
+    assert.deepEqual(
+      widths,
+      [...widths].sort((first, second) => first - second),
+    )
+  } else {
+    assert.equal(
+      metadata.width,
+      undefined,
+      `Video metadata must not have width: ${record.id}/${file}`,
+    )
+    assert.equal(
+      metadata.height,
+      undefined,
+      `Video metadata must not have height: ${record.id}/${file}`,
+    )
+    assert.equal(
+      metadata.variants,
+      undefined,
+      `Video metadata must not have variants: ${record.id}/${file}`,
+    )
+  }
+}
+
+async function auditRemoteObjects(items) {
+  let nextIndex = 0
+  let completed = 0
+
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      while (nextIndex < items.length) {
+        const index = nextIndex
+        nextIndex += 1
+        const item = items[index]
+        const url = `${config.origin}/${item.key.split('/').map(encodeURIComponent).join('/')}`
+        const response = await headWithRetries(url)
+
+        assert.equal(response.status, 200, `Missing R2 object: ${item.key}`)
+        assert.equal(
+          Number.parseInt(response.headers.get('content-length') ?? '', 10),
+          item.metadata.bytes,
+          `R2 size mismatch: ${item.key}`,
+        )
+        assert.equal(
+          response.headers.get('content-type'),
+          item.metadata.contentType,
+          `R2 content type mismatch: ${item.key}`,
+        )
+        assert.equal(
+          response.headers.get('etag')?.replaceAll('"', ''),
+          item.metadata.etag,
+          `R2 ETag mismatch: ${item.key}`,
+        )
+
+        completed += 1
+
+        if (completed % 100 === 0 || completed === items.length) {
+          console.log(`Audited ${completed}/${items.length} remote object(s).`)
+        }
+      }
+    }),
+  )
+}
+
+async function headWithRetries(url) {
+  let lastError
+
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        cache: 'no-store',
+        method: 'HEAD',
+      })
+
+      if (response.status === 429 || response.status >= 500) {
+        throw new Error(`${response.status} ${response.statusText}`)
+      }
+
+      return response
+    } catch (error) {
+      lastError = error
+
+      if (attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempt - 1)))
+      }
+    }
+  }
+
+  throw new Error(`Failed to inspect ${url} after 5 attempts.`, { cause: lastError })
+}
+
+function parseArguments(argv) {
+  const options = {
+    remote: false,
+  }
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index]
+
+    if (argument === '--remote') {
+      options.remote = true
+    } else {
+      throw new Error('Usage: audit-moments.mjs [--remote]')
+    }
+  }
+
+  return options
+}

@@ -1,0 +1,174 @@
+---
+import type { YearMap } from '@/year-map'
+
+// The year's footprint: the cities in view as faint outlines, those it lit filled by how
+// much was written there, its trips' routes drawn in once the map is first seen, and a
+// dot at each place.
+
+interface Props {
+  map: YearMap
+  label: string
+}
+
+const { map, label } = Astro.props
+---
+
+<figure class="year-footprint">
+  <svg viewBox={`0 0 ${map.width} ${map.height}`} role="img" aria-label={label}>
+    <path class="year-footprint__outline" d={map.outline} />
+    <g class="year-footprint__cities">
+      {
+        map.lit.map((city) => (
+          <path class="year-footprint__city" d={city.d} data-city={city.id} style={`--weight: ${city.weight.toFixed(2)}`}>
+            <title>{city.name}</title>
+          </path>
+        ))
+      }
+    </g>
+    {
+      map.routes.map((route, index) =>
+        route.legs.map((leg) => (
+          <path
+            class:list={['year-footprint__route', `is-${leg.by}`]}
+            d={leg.d}
+            pathLength="1"
+            style={`--trip: ${index}`}
+          />
+        )),
+      )
+    }
+    <g class="year-footprint__dots">
+      {map.dots.map((dot) => <circle class="year-footprint__dot" cx={dot.x} cy={dot.y} r="3" />)}
+    </g>
+  </svg>
+  {Astro.slots.has('default') && <figcaption><slot /></figcaption>}
+</figure>
+
+<style>
+  .year-footprint {
+    position: relative;
+
+    & svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 80svh;
+      overflow: visible;
+    }
+
+    & figcaption {
+      margin-top: 0.75rem;
+      color: var(--color-tx-2);
+    }
+  }
+
+  /* Only the cities answer the pointer: the outline reaches out past the map over what's
+     below it, and the routes and dots lie over the cities. */
+  .year-footprint__outline,
+  .year-footprint__route,
+  .year-footprint__dots {
+    pointer-events: none;
+  }
+
+  .year-footprint__outline {
+    fill: none;
+    stroke: var(--color-border);
+    stroke-width: 0.75;
+    stroke-linejoin: round;
+  }
+
+  .year-footprint__city {
+    fill: var(--color-tx);
+    fill-opacity: calc(0.1 + var(--weight) * 0.4);
+    stroke: var(--color-bg);
+    stroke-width: 0.75;
+    transition: fill-opacity 140ms var(--ease);
+
+    &:hover,
+    &.is-active {
+      fill-opacity: 0.85;
+    }
+  }
+
+  .year-footprint__route {
+    fill: none;
+    stroke: var(--color-tx);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+
+  /* Flights and ferries weren't a way through the land, so they're only hinted at. */
+  .year-footprint__route.is-plane,
+  .year-footprint__route.is-ferry {
+    stroke: var(--color-tx-3);
+    stroke-width: 1.25;
+  }
+
+  .year-footprint__dot {
+    fill: var(--color-bg);
+    stroke: var(--color-tx);
+    stroke-width: 1.5;
+  }
+
+  /* The routes draw themselves in once the map's section is first seen, one trip a little
+     after another, like the trip cards' routes. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.is-revealed) .year-footprint__route {
+      animation: year-footprint-draw 1400ms var(--ease-out) backwards;
+      animation-delay: calc(400ms + min(var(--trip), 6) * 150ms);
+    }
+  }
+
+  /* Scrolled, where animations can follow it: the routes draw as the map comes up through
+     the screen, one trip a little after another (the year's page). */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.year-scroll) {
+        & .year-footprint svg {
+          view-timeline: --map;
+        }
+
+        /* The cities light up first, then the routes draw between them and the places
+           pop up along them. */
+        & .year-footprint__cities {
+          animation-name: year-footprint-fade;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --map;
+          animation-range: cover 5% cover 25%;
+        }
+
+        & .year-footprint__route {
+          animation-name: year-footprint-draw;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --map;
+          animation-range: cover calc(10% + min(var(--trip), 6) * 3%) cover calc(40% + min(var(--trip), 6) * 3%);
+        }
+
+        & .year-footprint__dots {
+          animation-name: year-footprint-fade;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --map;
+          animation-range: cover 30% cover 45%;
+        }
+      }
+    }
+  }
+
+  @keyframes year-footprint-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes year-footprint-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+</style>

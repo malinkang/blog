@@ -1,0 +1,19 @@
+---
+import TaxonomyPage from '@/components/TaxonomyPage.astro'
+import Layout from '@/layouts/Layout.astro'
+import { getSortedPosts } from '@/utils'
+
+const posts = await getSortedPosts()
+const categories = [
+  { name: '生活日常', description: '每天都差不多但又不太相同的日常生活。', match: (title: string) => !/Git|GitHub|Notion|Weread|Keep|快捷|微信读书|指南|文档|使用|电影|影评|纳瓦尔/.test(title) },
+  { name: '干货分享', match: (title: string) => /微信读书|指南|文档|使用/.test(title) },
+  { name: '技术工具', match: (title: string) => /Git|GitHub|Notion|Weread|Keep|快捷/.test(title) },
+  { name: '想法碎屑', match: (title: string) => /电影|影评|纳瓦尔/.test(title) },
+]
+const terms = categories.map(({ name, description, match }) => ({ name, description, posts: posts.filter(post => match(post.data.title)) }))
+const activeName = Astro.url.searchParams.get('term') ?? undefined
+---
+
+<Layout title="分类 · Malinkang" description="按分类翻阅文章。">
+  <TaxonomyPage title="分类" terms={terms} activeName={activeName} />
+</Layout>

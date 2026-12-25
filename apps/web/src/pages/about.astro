@@ -1,0 +1,117 @@
+---
+import Layout from '@/layouts/Layout.astro'
+import SitePage from '@/components/SitePage.astro'
+import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE } from '@/consts'
+import { countPostWords, getSortedPosts } from '@/utils'
+
+const posts = await getSortedPosts()
+const totalWords = posts.reduce((total, post) => total + countPostWords(post.body ?? ''), 0)
+const formattedWords = totalWords >= 10000 ? `${(totalWords / 10000).toFixed(1)} 万` : `${totalWords}`
+const headings = [
+  { id: '关于我', text: '关于我' },
+  { id: '关于本站', text: '关于本站' },
+]
+---
+
+<Layout title={`关于 · ${SITE_TITLE}`} description={SITE_DESCRIPTION}>
+  <SitePage>
+    <div class="sb-container sb-post has-toc sb-about-page">
+      <article class="sb-article">
+        <header class="sb-article-head">
+          <h1 class="sb-article-title">关于</h1>
+          <div class="sb-subline">
+            <p class="sb-postmeta">{SITE_TAGLINE}</p>
+          </div>
+        </header>
+
+        <details class="sb-toc-inline">
+          <summary>目录</summary>
+          <nav class="sb-toc" aria-label="本文目录">
+            <ol>
+              {headings.map(heading => <li data-toc-slug={heading.id}><a href={`#${heading.id}`}>{heading.text}</a></li>)}
+            </ol>
+          </nav>
+        </details>
+
+        <section class="sb-idcard" aria-label="关于博主">
+          <img class="sb-idcard-avatar" src="/site/avatar-cropped.png" width="64" height="64" alt="" />
+          <div class="sb-idcard-who">
+            <p class="sb-idcard-name">Malinkang <span>Malinkang</span></p>
+            <p class="sb-idcard-line">写代码 · 做产品 · 记录生活和旅途</p>
+          </div>
+          <dl class="sb-idcard-stats">
+            <div><dt>博文</dt><dd>{posts.length}<small>篇</small></dd></div>
+            <div><dt>字数</dt><dd>{formattedWords}<small>{totalWords >= 10000 ? '' : '字'}</small></dd></div>
+          </dl>
+        </section>
+
+        <div class="sb-prose article-content">
+          <p>这是一个记录生活、旅途和折腾过程的个人博客。这里会写代码、做产品，也会留下旅行途中看到的人和风景。</p>
+          <p>如果你喜欢这里的内容，可以通过 RSS 订阅，也欢迎在文章下留言交流。</p>
+
+          <h2 id="关于我">关于我</h2>
+          <ul>
+            <li>名字是 Malinkang，长期在互联网和产品开发之间工作。</li>
+            <li>喜欢研究工具、整理信息，也喜欢用地图记录旅程。</li>
+            <li>希望把日常生活写得具体一点，把走过的路留得久一点。</li>
+          </ul>
+
+          <h2 id="关于本站">关于本站</h2>
+          <p>本站使用 Astro 构建，文章以 Markdown 管理，旅程和日记使用地图与时间线展示。</p>
+          <p>{SITE_DESCRIPTION}</p>
+          <p>评论区使用 Giscus，代码和内容会继续在这个仓库里维护。</p>
+        </div>
+      </article>
+
+      <aside class="sb-toc-rail" aria-label="本文目录">
+        <nav class="sb-toc">
+          <p class="sb-toc-title">目录</p>
+          <ol>
+            {headings.map(heading => <li data-toc-slug={heading.id}><a href={`#${heading.id}`}>{heading.text}</a></li>)}
+          </ol>
+        </nav>
+      </aside>
+    </div>
+  </SitePage>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookAboutTocBooted'
+    const cleanupKey = '__shirebookAboutTocCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeAboutToc = () => {
+      window[cleanupKey]?.()
+      const roots = [...document.querySelectorAll('.sb-about-page .sb-toc')]
+      const articleHeadings = [...document.querySelectorAll('.sb-about-page .article-content :is(h2, h3)[id]')]
+      if (!roots.length || !articleHeadings.length) return
+
+      const items = roots.flatMap(root => [...root.querySelectorAll('[data-toc-slug]')])
+      const setActive = slug => {
+        items.forEach(item => {
+          const active = item.dataset.tocSlug === slug
+          item.classList.toggle('is-open', active)
+          item.querySelector('a')?.classList.toggle('is-active', active)
+        })
+      }
+      const observer = new IntersectionObserver(entries => {
+        const visible = entries
+          .filter(entry => entry.isIntersecting)
+          .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)[0]
+        if (visible?.target.id) setActive(visible.target.id)
+      }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 })
+      articleHeadings.forEach(heading => observer.observe(heading))
+      setActive(articleHeadings[0].id)
+
+      window[cleanupKey] = () => {
+        observer.disconnect()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeAboutToc)
+    initializeAboutToc()
+  })()
+</script>

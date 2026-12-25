@@ -1,0 +1,28 @@
+---
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+---
+
+<Layout title="食谱 · Malinkang" description="记录做过的食物和喜欢的味道。">
+  <SitePage title="食谱" description="记录做过的食物和喜欢的味道。">
+    <section class="sb-feature-page">
+      <p>这里会收录我做过、吃过，以及想再做一次的食物。</p>
+      <p class="sb-muted">暂时还没有公开食谱。</p>
+    </section>
+  </SitePage>
+</Layout>
+
+<style>
+  .sb-feature-page {
+    max-width: 40rem;
+    padding-bottom: 4rem;
+  }
+
+  .sb-feature-page p {
+    margin: 0 0 1.25rem;
+  }
+
+  .sb-muted {
+    color: var(--sb-muted);
+  }
+</style>

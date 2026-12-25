@@ -1,0 +1,117 @@
+[versions]
+# The Android SDK levels of the phone app and :shared. Compose 1.13 needs compile SDK 37.1 or later.
+android-compileSdk = "37"
+android-compileSdkMinor = "2"
+android-minSdk = "33"
+android-targetSdk = "37"
+# Exposes the shell user service used to read the physical side key, without root.
+shizuku = "13.1.5"
+playLocation = "21.4.0"
+# Faces, and the text license plates are read from, found on the phone for 打码, the models kept
+# by Google Play services rather than the APK.
+mlkitFaces = "17.1.0"
+mlkitTextChinese = "16.0.2"
+agp = "9.5.3"
+# Newer than the Kotlin the Android Gradle plugin bundles, so the root build file pins it;
+# the compiler plugins and kotlin-test must match it.
+kotlin = "2.4.21"
+composeBom = "2026.11.01"
+# Compose Multiplatform, for the code shared with the Mac app; built on the same Compose 1.13 as the BOM.
+composeMultiplatform = "1.13.0"
+activityCompose = "1.13.0"
+coreKtx = "1.19.1"
+coroutines = "1.11.0"
+lifecycle = "2.11.0"
+navigation3 = "1.2.2"
+serialization = "1.13.0"
+coil = "3.6.3"
+junit = "4.13.2"
+testRunner = "1.7.0"
+maplibreCompose = "0.21.0-hyoban.7"
+maplibreNativeFfi = "0.202611.0-hyoban.6"
+# The OkHttp Coil is built against; the app shares one client with it.
+okhttp = "4.12.0"
+telephoto = "0.19.0"
+capsule = "2.1.3"
+# Marks what 发布更改 shows changed in a text, token by token (Myers' diff, in linear space).
+javaDiffUtils = "4.18"
+# Puts the photos of a Moment being written in order, held and dragged, the row scrolling near its ends.
+reorderable = "3.1.0"
+# Blurs the page under the top bar and the tab bar, more toward the screen's edge.
+haze = "2.2.0"
+# Reads a photo's time and place when a Moment is written on the phone.
+exifinterface = "1.4.2"
+# Opens iCost's backup, a zip sealed with WinZip's AES, which the platform's zip can't read.
+zip4j = "2.11.6"
+# The copy of the API's records reads the platform's SQLite through androidx.sqlite's driver.
+sqlite = "2.5.0"
+
+[libraries]
+# Reads a photo's time and place from its file on the Mac, as ExifInterface does on the phone.
+metadata-extractor = { group = "com.drewnoakes", name = "metadata-extractor", version = "2.22.0" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playLocation" }
+mlkit-faces = { group = "com.google.android.gms", name = "play-services-mlkit-face-detection", version.ref = "mlkitFaces" }
+mlkit-text-chinese = { group = "com.google.android.gms", name = "play-services-mlkit-text-recognition-chinese", version.ref = "mlkitTextChinese" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+compose-multiplatform-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "composeMultiplatform" }
+compose-multiplatform-foundation = { group = "org.jetbrains.compose.foundation", name = "foundation", version.ref = "composeMultiplatform" }
+compose-multiplatform-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "composeMultiplatform" }
+compose-multiplatform-resources = { group = "org.jetbrains.compose.components", name = "components-resources", version.ref = "composeMultiplatform" }
+# Skiko's native library for the Mac the app is built on comes with this one.
+compose-multiplatform-desktop = { group = "org.jetbrains.compose.desktop", name = "desktop-jvm-macos-arm64", version.ref = "composeMultiplatform" }
+# Dispatchers.Main on the desktop.
+kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "coroutines" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
+androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
+# Clears a page's view models when it leaves the back stack, as Navigation did.
+androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+coil-video = { group = "io.coil-kt.coil3", name = "coil-video", version.ref = "coil" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+maplibre-compose = { group = "org.maplibre.compose", name = "maplibre-compose", version.ref = "maplibreCompose" }
+# The OpenGL ES runtime: Vulkan's arm64 library is about 2 MB larger, 0.7 MB in the APK.
+maplibre-compose-runtime-opengl-android = { group = "org.maplibre.compose", name = "maplibre-compose-runtime-opengl-android", version.ref = "maplibreCompose" }
+maplibre-compose-runtime-metal-macos-arm64 = { group = "org.maplibre.compose", name = "maplibre-compose-runtime-metal-macos-arm64", version.ref = "maplibreCompose" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+# Lifecycle's Compose pieces as JetBrains publishes them for the desktop too; on Android they are androidx's own.
+lifecycle-runtime-compose-multiplatform = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose-multiplatform = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+telephoto-zoomable = { group = "me.saket.telephoto", name = "zoomable", version.ref = "telephoto" }
+telephoto-zoomable-image-coil3 = { group = "me.saket.telephoto", name = "zoomable-image-coil3", version.ref = "telephoto" }
+capsule = { group = "io.github.kyant0", name = "capsule", version.ref = "capsule" }
+java-diff-utils = { group = "io.github.java-diff-utils", name = "java-diff-utils", version.ref = "javaDiffUtils" }
+reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "reorderable" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
+exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
+zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
+sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "sqlite" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+# SQLite itself for the Mac, where the system's isn't the app's to open through androidx.sqlite.
+sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
+# The bundled SQLite built for the JVM, which the phone's tests open the app's databases with.
+sqlite-bundled-jvm = { group = "androidx.sqlite", name = "sqlite-bundled-jvm", version.ref = "sqlite" }
+sqlite-framework = { group = "androidx.sqlite", name = "sqlite-framework", version.ref = "sqlite" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }
+kotlin-test-junit = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

@@ -1,0 +1,174 @@
+---
+import NavIcon from '@/components/NavIcon.astro'
+import { SITE_TAGLINE, SITE_TITLE } from '@/consts'
+import { getMediaCategoryPath, mediaCategories } from '@/media'
+
+type NavItem = { href: string; label: string; icon: string; match: RegExp }
+
+const extraNav: NavItem[] = [
+  { href: '/friends/', label: '友链', icon: 'friends', match: /^\/friends\// },
+  { href: '/about/', label: '关于', icon: 'about', match: /^\/about\// },
+  { href: '/trip/', label: '日记', icon: 'diary', match: /^\/trip\// },
+]
+const pathname = Astro.url.pathname
+const isCurrent = (item: NavItem) => item.match.test(pathname)
+const mediaCurrent = pathname.startsWith('/media/')
+---
+
+<header class="sb-header">
+  <div class="sb-container sb-header-inner">
+    <a href="/" class="sb-brand" aria-label={`${SITE_TITLE} 首页`}>
+      <img src="/site/avatar-80.webp" alt="" width="48" height="48" class="sb-avatar" />
+      <span class="sb-brand-text">
+        <span class="sb-brand-name">
+          <span class="sb-brand-zh">{SITE_TITLE}</span>
+        </span>
+        <span class="sb-brand-sub">{SITE_TAGLINE}</span>
+      </span>
+    </a>
+
+    <button class="sb-menu-btn" type="button" aria-controls="sb-nav" aria-expanded="false" aria-label="打开导航">
+      <svg class="sb-menu-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      <svg class="sb-menu-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+
+    <nav id="sb-nav" class="sb-nav" aria-label="主导航">
+      <div class:list={['sb-nav-group', { 'is-current': mediaCurrent }]}> 
+        <button class="sb-nav-trigger" type="button" aria-expanded="false" aria-controls="sb-subnav-media">
+          <span class="sb-nav-ico"><NavIcon name="media" /></span>
+          <span class="sb-nav-label">影音</span>
+          <NavIcon name="" caret />
+        </button>
+        <div class="sb-subnav" id="sb-subnav-media">
+          {mediaCategories.map(category => (
+            <a href={getMediaCategoryPath(category.value)}>
+              <span class="sb-nav-ico"><NavIcon name="media" /></span>
+              <span class="sb-nav-label">{category.label}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+      {
+        extraNav.map(item => (
+          <a href={item.href} aria-current={isCurrent(item) ? 'page' : undefined}>
+            <span class="sb-nav-ico"><NavIcon name={item.icon} /></span>
+            <span class="sb-nav-label">{item.label}</span>
+          </a>
+        ))
+      }
+      <a class="sb-nav-search" href="/?q=" data-search-open aria-label="搜索">
+        <span class="sb-nav-ico"><NavIcon name="search" /></span>
+        <span class="sb-nav-label">搜索</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookHeaderBooted'
+    const cleanupKey = '__shirebookHeaderCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeHeader = () => {
+      window[cleanupKey]?.()
+
+    const header = document.querySelector('.sb-header')
+    const menu = document.querySelector('.sb-menu-btn')
+    const nav = document.querySelector('#sb-nav')
+    if (!header) return
+
+    let fullHeight = 0
+    let stuckHeight = 0
+    let currentStuck = null
+    const controller = new AbortController()
+
+    const measure = () => {
+      if (!header.isConnected) return
+      currentStuck = null
+      header.style.marginBottom = ''
+      header.classList.remove('is-stuck')
+      fullHeight = header.offsetHeight
+      header.classList.add('is-stuck')
+      stuckHeight = header.offsetHeight
+      document.documentElement.style.setProperty('--sb-header-h', `${header.offsetHeight}px`)
+      update()
+    }
+
+    const update = () => {
+      const isStuck = window.scrollY > 8
+      if (isStuck === currentStuck) return
+      currentStuck = isStuck
+      header.classList.toggle('is-stuck', isStuck)
+      header.style.marginBottom = isStuck ? `${fullHeight - stuckHeight}px` : ''
+    }
+
+    measure()
+    let ticking = false
+    window.addEventListener('scroll', () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        ticking = false
+        update()
+      })
+    }, { passive: true, signal: controller.signal })
+    window.addEventListener('resize', measure, { signal: controller.signal })
+    document.fonts?.ready.then(() => {
+      if (header.isConnected) measure()
+    })
+
+    if (menu && nav) {
+      menu.addEventListener('click', () => {
+        const open = menu.getAttribute('aria-expanded') !== 'true'
+        menu.setAttribute('aria-expanded', String(open))
+        nav.classList.toggle('is-open', open)
+        menu.setAttribute('aria-label', open ? '关闭导航' : '打开导航')
+        measure()
+      }, { signal: controller.signal })
+      document.addEventListener('click', event => {
+        if (nav.classList.contains('is-open') && !header.contains(event.target)) {
+          menu.setAttribute('aria-expanded', 'false')
+          menu.setAttribute('aria-label', '打开导航')
+          nav.classList.remove('is-open')
+          measure()
+        }
+      }, { signal: controller.signal })
+    }
+
+    const groups = [...document.querySelectorAll('.sb-nav-group')]
+    const closeGroups = () => groups.forEach(group => {
+      group.classList.remove('is-open')
+      group.querySelector('.sb-nav-trigger')?.setAttribute('aria-expanded', 'false')
+    })
+    groups.forEach(group => {
+      const trigger = group.querySelector('.sb-nav-trigger')
+      trigger?.addEventListener('click', event => {
+        event.stopPropagation()
+        const open = trigger.getAttribute('aria-expanded') !== 'true'
+        closeGroups()
+        group.classList.toggle('is-open', open)
+        trigger.setAttribute('aria-expanded', String(open))
+      }, { signal: controller.signal })
+      group.addEventListener('mouseleave', () => {
+        if (window.matchMedia('(min-width: 761px)').matches) closeGroups()
+      }, { signal: controller.signal })
+    })
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.sb-nav-group')) closeGroups()
+    }, { signal: controller.signal })
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeGroups()
+    }, { signal: controller.signal })
+
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeHeader)
+    initializeHeader()
+  })()
+</script>

@@ -1,0 +1,19 @@
+{
+  "name": "@hyoban/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Worker that serves the Moments, places and trips from D1 to the site and the recording app.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@hyoban/data-spec": "workspace:*",
+    "@hyoban/trip-map": "workspace:*",
+    "p-limit": "^7.3.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.155.0"
+  }
+}

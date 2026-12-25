@@ -1,0 +1,164 @@
+---
+import { SITE_URL } from '@/consts'
+import { getBilibiliPlayer } from '@/moments/bilibili'
+
+interface Props {
+  text: string
+}
+
+type Token = {
+  type: 'hashtag' | 'mention' | 'text' | 'url'
+  value: string
+}
+
+type Block =
+  | { type: 'bilibili', src: string }
+  | { type: 'text', tokens: Token[] }
+
+const { text } = Astro.props
+const blocks = splitBlocks(text)
+
+/** A Bilibili video link on a line of its own plays inline; everything else stays text. */
+function splitBlocks(value: string): Block[] {
+  const blocks: Block[] = []
+  let lines: string[] = []
+  const flush = () => {
+    const chunk = lines.join('\n').replace(/^\n+|\n+$/g, '')
+
+    if (chunk) {
+      blocks.push({ type: 'text', tokens: tokenize(chunk) })
+    }
+
+    lines = []
+  }
+
+  for (const line of value.split('\n')) {
+    const src = getBilibiliPlayer(line)
+
+    if (src) {
+      flush()
+      blocks.push({ type: 'bilibili', src })
+    } else {
+      lines.push(line)
+    }
+  }
+
+  flush()
+  return blocks
+}
+
+/**
+ * A link to one of the site's own pages opens it in place, at its path with the trailing
+ * slash the site's addresses end in; undefined for one elsewhere.
+ */
+function getSitePath(url: string) {
+  const parsed = URL.parse(url)
+
+  if (!parsed || parsed.host !== new URL(SITE_URL).host) {
+    return undefined
+  }
+
+  const { hash, pathname, search } = parsed
+  const path = pathname.endsWith('/') || /\.\w+$/.test(pathname) ? pathname : `${pathname}/`
+  return `${path}${search}${hash}`
+}
+
+function tokenize(value: string): Token[] {
+  const pattern = /(https?:\/\/[^\s\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff65]+|@[A-Za-z0-9_]+|#[\p{L}\p{N}_]+)/gu
+  const tokens: Token[] = []
+  let cursor = 0
+
+  for (const match of value.matchAll(pattern)) {
+    const index = match.index
+
+    if (index > cursor) {
+      tokens.push({ type: 'text', value: value.slice(cursor, index) })
+    }
+
+    const matched = match[0]
+    const tokenValue = matched.startsWith('http')
+      ? matched.replace(/[),.!?;:'"\]}]+$/u, '')
+      : matched
+
+    tokens.push({
+      type: tokenValue.startsWith('http')
+        ? 'url'
+        : tokenValue.startsWith('@')
+          ? 'mention'
+          : 'hashtag',
+      value: tokenValue,
+    })
+
+    if (tokenValue.length < matched.length) {
+      tokens.push({ type: 'text', value: matched.slice(tokenValue.length) })
+    }
+
+    cursor = index + matched.length
+  }
+
+  if (cursor < value.length) {
+    tokens.push({ type: 'text', value: value.slice(cursor) })
+  }
+
+  return tokens
+}
+---
+
+{
+  blocks.map(block => block.type === 'bilibili'
+    ? (
+        <iframe
+          class="moment-video"
+          src={block.src}
+          title="哔哩哔哩视频"
+          loading="lazy"
+          allow="fullscreen; picture-in-picture"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+        />
+      )
+    : (
+        <p class="moment-text">
+          {
+            block.tokens.map(token => token.type === 'url'
+              ? getSitePath(token.value)
+                ? <a href={getSitePath(token.value)}>{token.value}</a>
+                : <a href={token.value} target="_blank" rel="noopener noreferrer">{token.value}</a>
+              : token.type === 'text'
+                ? token.value
+                : <span class="moment-text__tag">{token.value}</span>)
+          }
+        </p>
+      ))
+}
+
+<style>
+  .moment-video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-top: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: var(--color-inline);
+  }
+
+  .moment-text {
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    & + & {
+      margin-top: 0.75rem;
+    }
+
+    & a {
+      color: var(--color-tx);
+    }
+  }
+
+  .moment-text__tag {
+    color: var(--color-tx-2);
+  }
+</style>

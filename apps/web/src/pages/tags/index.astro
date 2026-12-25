@@ -1,0 +1,14 @@
+---
+import TaxonomyPage from '@/components/TaxonomyPage.astro'
+import Layout from '@/layouts/Layout.astro'
+import { getSortedPosts } from '@/utils'
+
+const posts = await getSortedPosts()
+const tagNames = ['Notion', 'Git', 'GitHub', 'Keep', '微信读书', '北京', '电影']
+const terms = tagNames.map(name => ({ name, posts: posts.filter(post => post.data.title.includes(name)) }))
+const activeName = Astro.url.searchParams.get('term') ?? undefined
+---
+
+<Layout title="标签 · Malinkang" description="按标签翻阅文章。">
+  <TaxonomyPage title="标签" terms={terms} activeName={activeName} />
+</Layout>

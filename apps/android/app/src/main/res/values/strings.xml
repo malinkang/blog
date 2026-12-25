@@ -1,0 +1,23 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
+    <string name="app_name" translatable="false">Here</string>
+    <string name="widget_memory_name">那年今天</string>
+    <string name="widget_memory_description">往年今天的一个时刻，没有的话随机一个</string>
+    <string name="widget_trip_name">旅程</string>
+    <string name="widget_trip_description">正在进行的旅程，或者上一段</string>
+    <string name="widget_preview_memory_eyebrow">3 年前的今天</string>
+    <string name="widget_preview_memory_title">海边的书店，终于轮到我了</string>
+    <string name="widget_preview_memory_subtitle">青岛</string>
+    <string name="widget_preview_trip_eyebrow">第 2 天 共 5 天</string>
+    <string name="widget_preview_trip_title">东北自驾</string>
+    <string name="widget_preview_trip_subtitle">15 个时刻</string>
+    <string name="widget_heatmap_name">热力图</string>
+    <string name="widget_heatmap_description">每天一格：记录、支出或足迹，越深越多</string>
+    <string name="widget_heatmap_moments">记录</string>
+    <!-- The range, then the days or the distance: 近 26 周 84 天. -->
+    <string name="widget_preview_heatmap_summary">近 26 周 84 天</string>
+    <string name="share_as_moment">写一个时刻</string>
+    <string name="share_to_ledger">导入到记账</string>
+    <string name="share_assist_service_description">分享：只在你从「Here」发起辅助分享时，读取此次目标应用的分享界面并执行适配步骤。完成填写后停在发送前，不保存聊天内容。目前支持 Telegram、Threads 照片分享和 Instagram 帖子的说明，超时未完成就停止。\n\n自动记账：在记账设置中打开后，读取微信和支付宝显示的支付成功页和账单详情，用通知提醒你记一笔。只读取，不点击、不输入，页面内容不保存，也不会离开手机。</string>
+    <string name="quick_bill_tile_label">AI 记账</string>
+    <string name="share_assist_service_label">分享与记账助手（试用）</string>
+</resources>

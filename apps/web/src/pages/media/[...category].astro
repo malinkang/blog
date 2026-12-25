@@ -1,0 +1,592 @@
+---
+import MediaSourceIcon from '@/components/MediaSourceIcon.astro'
+import { readNotionDiary, type NotionDiaryArtist, type NotionDiaryEntry } from '@/data/notion-diary'
+import { DEFAULT_MEDIA_CATEGORY, getNotionMediaCategory, type MediaCategory, mediaCategories } from '@/media'
+import { getPageCardPath, getPageTitle, MEDIA_TEXT } from '@/page-cards'
+import Layout from '@/layouts/Layout.astro'
+import SitePage from '@/components/SitePage.astro'
+
+export function getStaticPaths() {
+  return mediaCategories.map(category => ({
+    params: { category: category.value === DEFAULT_MEDIA_CATEGORY ? undefined : category.value },
+    props: { category: category.value },
+  }))
+}
+
+type CategorizedEntry = {
+  entry: NotionDiaryEntry
+  category: MediaCategory
+}
+
+const { category: currentCategory } = Astro.props as { category: MediaCategory }
+const currentMediaLabel = mediaCategories.find(category => category.value === currentCategory)?.label ?? MEDIA_TEXT.heading
+const categorizedEntries: CategorizedEntry[] = readNotionDiary().flatMap((entry) => {
+  const category = getNotionMediaCategory(entry)
+  return category ? [{ entry, category }] : []
+})
+const entries = categorizedEntries
+  .filter(({ category }) => category === currentCategory)
+  .sort((first, second) => {
+    const dateOrder = second.entry.date.localeCompare(first.entry.date)
+    return dateOrder || second.entry.timestamp.localeCompare(first.entry.timestamp)
+  })
+const pageDescription = `${MEDIA_TEXT.description} 这里按日期展示从 Notion 同步的记录。`
+const statusOrder = ['想看', '看过', '在看']
+const statuses = [...new Set(entries.map(({ entry }) => entry.card?.status?.trim()).filter((status): status is string => Boolean(status)))]
+const statusFilters = [
+  ...statusOrder.filter(status => statuses.includes(status)),
+  ...statuses.filter(status => !statusOrder.includes(status)),
+].filter(status => currentCategory !== 'music' || status !== '已听')
+const showStatusFilter = currentCategory !== 'music' || statusFilters.length > 0
+const years = [...new Set(entries.map(({ entry }) => entry.date.slice(0, 4)).filter(year => /^\d{4}$/.test(year)))].sort((first, second) => second.localeCompare(first))
+const statusCount = (status: string) => entries.filter(({ entry }) => entry.card?.status?.trim() === status).length
+
+function entryTitle(entry: NotionDiaryEntry) {
+  return entry.card?.title || entry.title
+}
+
+function entryHref(entry: NotionDiaryEntry) {
+  return entry.card?.url || entry.url
+}
+
+function doubanHref(entry: NotionDiaryEntry) {
+  return entry.links?.douban || [entry.card?.url, entry.url].find(url => /douban\.com\//.test(url ?? ''))
+}
+
+function wereadHref(entry: NotionDiaryEntry) {
+  return entry.links?.weread || [entry.card?.url, entry.url].find(url => /weread\.qq\.com\//.test(url ?? ''))
+}
+
+function notionHref(entry: NotionDiaryEntry) {
+  if (entry.links?.notion) return entry.links.notion
+  const notionUrl = [entry.url, entry.card?.url].find(url => /(?:app\.)?notion\.com\//.test(url ?? ''))
+  if (notionUrl) return notionUrl
+  const pageId = entry.id.split(':').slice(1).join(':').replaceAll('-', '')
+  return pageId ? `https://www.notion.so/${pageId}` : undefined
+}
+
+function entryTitleHref(entry: NotionDiaryEntry) {
+  return currentCategory === 'reading' ? notionHref(entry) || entryHref(entry) : entryHref(entry)
+}
+
+function entryDescription(entry: NotionDiaryEntry) {
+  return entry.card?.description || entry.summary
+}
+
+function musicPlatform(entry: NotionDiaryEntry) {
+  const url = musicPlatformHref(entry) || ''
+  if (/music\.163\.com\//.test(url)) return '网易云音乐'
+  if (/(?:music|itunes)\.apple\.com\//.test(url)) return 'Apple Music'
+  return undefined
+}
+
+function musicPlatformHref(entry: NotionDiaryEntry) {
+  const urls = [entry.card?.url, entry.url].filter((url): url is string => Boolean(url))
+  return urls.find(url => /(?:music\.163\.com|music\.apple\.com|itunes\.apple\.com)\//.test(url))
+}
+
+function musicTitleHref(entry: NotionDiaryEntry) {
+  return notionHref(entry) || musicPlatformHref(entry) || entryHref(entry)
+}
+
+function musicArtists(entry: NotionDiaryEntry): NotionDiaryArtist[] {
+  const track = entry.audio?.tracks?.[0]
+  if (track?.artists?.length) return track.artists
+  return (track?.artist || '')
+    .split('、')
+    .map(name => name.trim())
+    .filter(Boolean)
+    .map(name => ({ name }))
+}
+
+function musicArtistHref(artist: NotionDiaryArtist) {
+  return artist.appleUrl || artist.neteaseUrl
+}
+
+function readingDuration(entry: NotionDiaryEntry) {
+  const seconds = Number(entry.metrics?.['阅读时长'])
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${Math.round(seconds)}秒`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}分钟`
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  return remainingMinutes ? `${hours}小时${remainingMinutes}分钟` : `${hours}小时`
+}
+---
+
+<Layout
+  title={getPageTitle({ heading: currentMediaLabel })}
+  description={pageDescription}
+  image={await getPageCardPath(currentCategory === 'music' ? '/media/music/' : '/media/')}
+>
+  {
+    currentCategory === DEFAULT_MEDIA_CATEGORY && (
+      <Fragment slot="head">
+        <script is:inline data-astro-rerun>
+          const category = new URL(location.href).searchParams.get('category')
+          if (['movie', 'music', 'reading'].includes(category || '')) {
+            const target = new URL(`/media/${category}/`, location.origin)
+            target.search = location.search
+            location.replace(target)
+          }
+        </script>
+      </Fragment>
+    )
+  }
+
+  <SitePage title={currentMediaLabel}>
+    <div class="media-filters" data-media-filters>
+      {showStatusFilter && (
+        <div class="sb-catfilter media-status-filter" role="group" aria-label="按状态筛选">
+          {currentCategory !== 'music' && (
+            <button type="button" data-status="" aria-pressed="true">全部<span data-full={entries.length}>{entries.length}</span></button>
+          )}
+          {statusFilters.map(status => (
+            <button type="button" data-status={status} aria-pressed="false">
+              {status}<span data-full={statusCount(status)}>{statusCount(status)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {years.length > 0 && (
+        <nav class="sb-yearnav media-yearnav" aria-label="按年份筛选">
+          <a href="?" data-year="" aria-current="page">全部<span data-full={entries.length}>{entries.length}</span></a>
+          {years.map(year => {
+            const count = entries.filter(({ entry }) => entry.date.startsWith(year)).length
+            return <a href={`?year=${year}`} data-year={year}>{year}<span data-full={count}>{count}</span></a>
+          })}
+        </nav>
+      )}
+    </div>
+
+    {
+      entries.length ? (
+        <>
+          <ol class:list={['media-list', { 'media-list--music': currentCategory === 'music' }]}>
+          {entries.map(({ entry }) => (
+            currentCategory === 'music' ? (
+              <li data-status={entry.card?.status?.trim() ?? ''} data-year={entry.date.slice(0, 4)}>
+                <article class="media-work media-work--music">
+                  <div class="media-work__body">
+                    {
+                      entry.card?.cover && (
+                        <div class="media-work__poster">
+                          {musicTitleHref(entry) ? (
+                            <a href={musicTitleHref(entry)} target="_blank" rel="noopener noreferrer" aria-label={`打开 ${entryTitle(entry)} 的 Notion 页面`}>
+                              <img src={entry.card.cover} alt="" loading="lazy" />
+                            </a>
+                          ) : (
+                            <img src={entry.card.cover} alt="" loading="lazy" />
+                          )}
+                          <button
+                            type="button"
+                            class="media-work__play"
+                            data-music-play-id={entry.id}
+                            aria-label={`播放 ${entryTitle(entry)}`}
+                            title="播放"
+                          >
+                            <span class="i-lucide-play" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )
+                    }
+
+                    <div class="media-work__content">
+                      <header class="media-work__header">
+                        <div class="media-work__title-row">
+                          <h2>
+                            {musicTitleHref(entry) ? (
+                              <a href={musicTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                            ) : entryTitle(entry)}
+                          </h2>
+                          {musicPlatform(entry) && musicPlatformHref(entry) && (
+                            <a href={musicPlatformHref(entry)} target="_blank" rel="noopener noreferrer" class="media-work__source media-work__source--music" aria-label={`打开${musicPlatform(entry)}条目`} title={musicPlatform(entry)}>
+                              <MediaSourceIcon name={musicPlatform(entry)!} />
+                            </a>
+                          )}
+                        </div>
+                        <p class="media-work__meta">
+                          <time datetime={entry.date}>{entry.date}</time>
+                        </p>
+                      </header>
+                      {musicArtists(entry).length > 0 && (
+                        <p class="media-work__text">
+                          {musicArtists(entry).map((artist, index) => (
+                            <Fragment>
+                              {index > 0 && '、'}
+                              {musicArtistHref(artist) ? (
+                                <a href={musicArtistHref(artist)} target="_blank" rel="noopener noreferrer">{artist.name}</a>
+                              ) : artist.name}
+                            </Fragment>
+                          ))}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              </li>
+            ) : (
+              <li data-status={entry.card?.status?.trim() ?? ''} data-year={entry.date.slice(0, 4)}>
+                <article class="media-work">
+                  <div class="media-work__body">
+                    {
+                      entry.card?.cover && (
+                        <div class="media-work__poster" aria-hidden="true">
+                          <img src={entry.card.cover} alt="" loading="lazy" />
+                          {entry.card.status && <span class="media-work__status-badge">{entry.card.status}</span>}
+                        </div>
+                      )
+                    }
+
+                    <div class="media-work__content">
+                      <header class="media-work__header">
+                        <h2>
+                          {entryTitleHref(entry) ? (
+                            <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                          ) : entryTitle(entry)}
+                        </h2>
+                        <p class="media-work__meta">
+                          <time datetime={entry.date}>{entry.date}</time>
+                          {currentCategory === 'reading' && wereadHref(entry) && (
+                            <a href={wereadHref(entry)} target="_blank" rel="noopener noreferrer" class="media-work__source" aria-label="打开微信读书条目" title="微信读书">
+                              <MediaSourceIcon name="微信读书" />
+                            </a>
+                          )}
+                          {currentCategory === 'reading' && doubanHref(entry) && (
+                            <a href={doubanHref(entry)} target="_blank" rel="noopener noreferrer" class="media-work__source" aria-label="打开豆瓣条目" title="豆瓣">
+                              <MediaSourceIcon name="豆瓣" />
+                            </a>
+                          )}
+                          {currentCategory === 'reading' && readingDuration(entry) && (
+                            <span class="media-work__duration">阅读 {readingDuration(entry)}</span>
+                          )}
+                        </p>
+                      </header>
+
+                      {entryDescription(entry) && <p class="media-work__text">{entryDescription(entry)}</p>}
+                    </div>
+                  </div>
+                </article>
+              </li>
+            )
+          ))}
+          </ol>
+        </>
+      ) : (
+        <p class="media-empty">还没有同步到{mediaCategories.find(category => category.value === currentCategory)?.label}记录。</p>
+      )
+    }
+    {entries.length > 0 && <p class="media-filter-empty" hidden>没有符合条件的记录。</p>}
+  </SitePage>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookMediaFilterBooted'
+    const cleanupKey = '__shirebookMediaFilterCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeMediaFilters = () => {
+      window[cleanupKey]?.()
+
+      const filterRoot = document.querySelector('[data-media-filters]')
+      const list = document.querySelector('.media-list')
+      if (!filterRoot || !list) return
+
+      const buttons = [...filterRoot.querySelectorAll('[data-status]')]
+      const yearLinks = [...filterRoot.querySelectorAll('[data-year]')]
+      const rows = [...list.querySelectorAll(':scope > li')]
+      const empty = document.querySelector('.media-filter-empty')
+      const yearNav = filterRoot.querySelector('.media-yearnav')
+      const controller = new AbortController()
+      const state = { status: '', year: '' }
+
+      const updateYearNav = () => {
+        if (!yearNav) return
+        const stickyTop = Number.parseFloat(getComputedStyle(yearNav).top) || 0
+        yearNav.classList.toggle('is-stuck', yearNav.getBoundingClientRect().top <= stickyTop + 0.5)
+      }
+
+      const apply = (replaceUrl = true) => {
+        buttons.forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.status === state.status))
+          const count = button.querySelector('span')
+          if (count) {
+            const status = button.dataset.status ?? ''
+            const visibleYearRows = rows.filter(row => !state.year || row.dataset.year === state.year)
+            count.textContent = String(status
+              ? visibleYearRows.filter(row => (row.dataset.status ?? '') === status).length
+              : visibleYearRows.length)
+          }
+        })
+        yearLinks.forEach(link => {
+          const current = link.dataset.year === state.year
+          link.classList.toggle('is-current', current)
+          if (current) link.setAttribute('aria-current', 'page')
+          else link.removeAttribute('aria-current')
+        })
+        rows.forEach(row => {
+          const statusMatches = !state.status || (row.dataset.status ?? '') === state.status
+          const yearMatches = !state.year || (row.dataset.year ?? '') === state.year
+          row.hidden = !(statusMatches && yearMatches)
+        })
+        if (empty) empty.hidden = rows.some(row => !row.hidden)
+
+        if (replaceUrl) {
+          const url = new URL(window.location.href)
+          if (state.status) url.searchParams.set('status', state.status)
+          else url.searchParams.delete('status')
+          if (state.year) url.searchParams.set('year', state.year)
+          else url.searchParams.delete('year')
+          history.replaceState(null, '', url)
+        }
+        updateYearNav()
+      }
+
+      buttons.forEach(button => button.addEventListener('click', () => {
+        state.status = button.dataset.status ?? ''
+        apply()
+      }, { signal: controller.signal }))
+      yearLinks.forEach(link => link.addEventListener('click', event => {
+        event.preventDefault()
+        const year = link.dataset.year ?? ''
+        state.year = state.year === year ? '' : year
+        apply()
+      }, { signal: controller.signal }))
+
+      const query = new URLSearchParams(window.location.search)
+      const requestedStatus = query.get('status') ?? ''
+      const requestedYear = query.get('year') ?? ''
+      state.status = buttons.some(button => button.dataset.status === requestedStatus) ? requestedStatus : ''
+      state.year = yearLinks.some(link => link.dataset.year === requestedYear) ? requestedYear : ''
+      apply(false)
+      window.addEventListener('scroll', updateYearNav, { passive: true, signal: controller.signal })
+      window.addEventListener('resize', updateYearNav, { signal: controller.signal })
+      updateYearNav()
+
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeMediaFilters)
+    initializeMediaFilters()
+  })()
+</script>
+
+<style>
+  .media-filters {
+    margin-bottom: 1.5rem;
+  }
+
+  .media-status-filter {
+    margin-top: 0;
+  }
+
+  .media-yearnav {
+    margin-top: 1.25rem;
+  }
+
+  .media-filter-empty {
+    margin: 1.5rem 0 0;
+    color: var(--color-tx-3);
+  }
+
+  .media-list {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .media-list--music {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+
+  .media-list--music > li {
+    min-width: 0;
+  }
+
+  .media-work {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
+    padding-block: .75rem;
+  }
+
+  .media-work__body {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    align-items: start;
+    gap: .75rem;
+    min-width: 0;
+  }
+
+  .media-work__poster {
+    position: relative;
+    display: block;
+    grid-row: 1;
+    grid-column-start: 1;
+    align-self: start;
+    width: 100%;
+  }
+
+  .media-work__poster > a {
+    display: block;
+  }
+
+  .media-work__poster img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: .25rem;
+    background: var(--color-inline);
+    object-fit: cover;
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+
+  .media-work--music .media-work__poster img {
+    aspect-ratio: 1;
+  }
+
+  .media-work__play {
+    position: absolute;
+    right: .35rem;
+    bottom: .35rem;
+    display: grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .75);
+    border-radius: 50%;
+    background: rgba(30, 30, 28, .78);
+    color: #fff;
+    cursor: pointer;
+    backdrop-filter: blur(5px);
+  }
+
+  .media-work__play:hover {
+    background: var(--color-tx);
+  }
+
+  .media-work__play [class^='i-lucide-'] {
+    font-size: .85rem;
+    line-height: 1;
+  }
+
+  .media-work__status-badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: .0625rem .35rem;
+    border-radius: 0 .25rem .25rem 0;
+    background: #f99b01;
+    color: #fff;
+    font-size: .625rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .media-work__header {
+    min-width: 0;
+  }
+
+  .media-work__title-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .media-work__title-row h2 {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: calc(100% - 1.5rem);
+    min-width: 0;
+  }
+
+  .media-work__source--music {
+    flex: 0 0 1rem;
+    width: 1rem;
+    height: 1rem;
+    align-self: center;
+    white-space: nowrap;
+  }
+
+  .media-work__content {
+    display: flex;
+    flex-direction: column;
+    grid-column-start: 2;
+    min-width: 0;
+    min-height: 7.5rem;
+  }
+
+  .media-work--music .media-work__content {
+    min-height: 5rem;
+  }
+
+  .media-work__header h2 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-weight: 500;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .media-work__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin: .25rem 0 0;
+    color: var(--color-tx-2);
+  }
+
+  .media-work__source {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .media-work__text {
+    display: -webkit-box;
+    margin: auto 0 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .media-empty {
+    margin: 1.5rem 0 0;
+    color: var(--color-tx-3);
+  }
+
+  @media (width < 40rem) {
+    .media-list--music {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .media-work__body {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+
+    .media-work__content {
+      min-height: 6.75rem;
+    }
+
+    .media-work--music .media-work__content {
+      min-height: 4.5rem;
+    }
+  }
+</style>

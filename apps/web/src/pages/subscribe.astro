@@ -1,0 +1,45 @@
+---
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+import { SITE_TITLE } from '@/consts'
+---
+
+<Layout title={`订阅 · ${SITE_TITLE}`} description="通过 RSS 订阅新文章。">
+  <SitePage title="订阅" description="通过 RSS 订阅新文章。">
+    <section class="sb-feature-page">
+      <h2>RSS 订阅</h2>
+      <p>把下面的地址复制到你常用的 RSS 阅读器即可。</p>
+      <div class="sb-sub-feed">
+        <code class="sb-sub-url">/rss.xml</code>
+        <button class="sb-sub-copy" type="button" data-copy="/rss.xml">复制地址</button>
+      </div>
+    </section>
+  </SitePage>
+</Layout>
+
+<script is:inline>
+  const button = document.querySelector('.sb-sub-copy')
+  button?.addEventListener('click', async () => {
+    const value = button.dataset.copy ?? ''
+    await navigator.clipboard?.writeText(new URL(value, window.location.origin).toString())
+    button.textContent = '已复制'
+    window.setTimeout(() => { button.textContent = '复制地址' }, 1600)
+  })
+</script>
+
+<style>
+  .sb-feature-page {
+    max-width: 40rem;
+    padding-bottom: 4rem;
+  }
+
+  .sb-feature-page h2 {
+    margin: 0 0 1rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  .sb-feature-page p {
+    margin: 0 0 1.25rem;
+  }
+</style>

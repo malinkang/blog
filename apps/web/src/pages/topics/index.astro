@@ -1,0 +1,95 @@
+---
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+import { getSortedPosts } from '@/utils'
+
+const posts = await getSortedPosts()
+const topics = [
+  { name: '生活记录', match: /北京|悠然|2022|生活|年终/ },
+  { name: '效率工具', match: /Notion|Weread|Keep|快捷/ },
+  { name: '开发随笔', match: /Git|GitHub/ },
+  { name: '影音观感', match: /纳瓦尔|电影|影评/ },
+  { name: '阅读写作', match: /读书|写作|Presentation/ },
+  { name: '旅行见闻', match: /北京|旅行|北漂/ },
+]
+const terms = topics.map(topic => ({ ...topic, posts: posts.filter(post => topic.match.test(post.data.title)) }))
+const activeName = Astro.url.searchParams.get('term') ?? terms[0]?.name
+const active = terms.find(term => term.name === activeName) ?? terms[0]
+const formatMonth = (date: Date) => `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}`
+---
+
+<Layout title="话题 · Malinkang" description="按话题翻阅文章。">
+  <SitePage>
+    <main class="sb-container sb-narrow template-topics">
+      <header class="topics-head"><h1 class="topics-title">按话题翻</h1></header>
+      <nav class="topics-chips" aria-label="话题" role="tablist">
+        {terms.map(term => <a class="topics-chip" href={`?term=${encodeURIComponent(term.name)}`} data-topic-tab={term.name} role="tab" aria-selected={term.name === active?.name} aria-current={term.name === active?.name ? 'page' : undefined}>{term.name}<b>{term.posts.length}</b></a>)}
+      </nav>
+      {terms.map(term => (
+        <section class="topics-panel" data-topic-panel={term.name} aria-label={term.name} hidden={term.name !== active?.name}>
+          <div class="topics-card">
+            <div class="topics-card-head"><h2>{term.name}</h2><span>{term.posts.length} 件文章</span></div>
+            <ol class="topics-rail">
+              {term.posts.map(post => {
+                return <li class="topics-item"><span class="topics-when"><b>{formatMonth(post.data.pubDate)}</b></span><a class="topics-what" href={`/${post.data.link}/`}>{post.data.title}<span class="topics-from">{post.data.pubDate.getFullYear()} 年文章 →</span></a></li>
+              })}
+            </ol>
+          </div>
+        </section>
+      ))}
+    </main>
+  </SitePage>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookTopicsBooted'
+    const cleanupKey = '__shirebookTopicsCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeTopics = () => {
+      window[cleanupKey]?.()
+      const page = document.querySelector('.template-topics')
+      if (!page) return
+      const tabs = [...page.querySelectorAll('[data-topic-tab]')]
+      const panels = [...page.querySelectorAll('[data-topic-panel]')]
+      if (!tabs.length || !panels.length) return
+
+      const controller = new AbortController()
+      const setTopic = (requested, updateUrl) => {
+        const selectedTab = tabs.find(tab => tab.dataset.topicTab === requested) ?? tabs[0]
+        const selected = selectedTab.dataset.topicTab ?? ''
+        tabs.forEach(tab => {
+          const isSelected = tab === selectedTab
+          tab.setAttribute('aria-selected', String(isSelected))
+          if (isSelected) tab.setAttribute('aria-current', 'page')
+          else tab.removeAttribute('aria-current')
+        })
+        panels.forEach(panel => { panel.hidden = panel.dataset.topicPanel !== selected })
+        if (updateUrl) {
+          const url = new URL(window.location.href)
+          url.searchParams.set('term', selected)
+          window.history.pushState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+        }
+      }
+
+      tabs.forEach(tab => tab.addEventListener('click', event => {
+        event.preventDefault()
+        setTopic(tab.dataset.topicTab, true)
+      }, { signal: controller.signal }))
+      window.addEventListener('popstate', () => {
+        setTopic(new URL(window.location.href).searchParams.get('term'), false)
+      }, { signal: controller.signal })
+      setTopic(new URL(window.location.href).searchParams.get('term') ?? tabs[0].dataset.topicTab, false)
+
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeTopics)
+    initializeTopics()
+  })()
+</script>

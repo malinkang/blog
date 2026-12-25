@@ -1,0 +1,193 @@
+---
+import { countPostWords, getSortedPosts } from '@/utils'
+
+const posts = await getSortedPosts()
+
+const categories = [
+  { id: 'life', label: '生活日常', color: '#d09daa' },
+  { id: 'fav', label: '干货分享', color: '#8bb4b2' },
+  { id: 'tech', label: '技术工具', color: '#d7b64d' },
+  { id: 'idea', label: '想法碎屑', color: '#a4a6c1' },
+] as const
+
+type Category = (typeof categories)[number]
+
+function categoryFor(title: string): Category {
+  if (/Git|GitHub|Notion|Weread|Keep|快捷/.test(title)) return categories[2]
+  if (/微信读书|指南|文档|使用/.test(title)) return categories[1]
+  if (/电影|影评|纳瓦尔/.test(title)) return categories[3]
+  return categories[0]
+}
+
+const monthNames = ['', '一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
+const queryYear = Astro.url.searchParams.get('year')
+const queryCategory = Astro.url.searchParams.get('category')
+const queryTag = Astro.url.searchParams.get('tag')
+const queryTopic = Astro.url.searchParams.get('topic')
+const categoryQuery = categories.find(category => category.id === queryCategory || category.label === queryCategory)?.id
+const filteredPosts = posts.filter(post => {
+  const title = post.data.title
+  if (queryYear && String(post.data.pubDate.getFullYear()) !== queryYear) return false
+  if (categoryQuery && categoryFor(title).id !== categoryQuery) return false
+  if (queryTag && !title.includes(queryTag)) return false
+  if (queryTopic && !title.includes(queryTopic === '生活记录' ? '生活' : queryTopic)) return false
+  return true
+})
+
+const totalWords = filteredPosts.reduce((total, post) => total + countPostWords(post.body ?? ''), 0)
+const years = [...Map.groupBy(filteredPosts, post => post.data.pubDate.getFullYear())]
+  .sort(([first], [second]) => second - first)
+  .map(([year, yearPosts]) => {
+    const months = [...Map.groupBy(yearPosts, post => post.data.pubDate.getMonth() + 1)]
+      .sort(([first], [second]) => second - first)
+      .map(([month, monthPosts]) => ({ month, posts: monthPosts }))
+    const words = yearPosts.reduce((total, post) => total + countPostWords(post.body ?? ''), 0)
+    return { year, posts: yearPosts, months, words }
+  })
+const firstYear = years.at(-1)?.year ?? new Date().getFullYear()
+const firstDate = filteredPosts.at(-1)?.data.pubDate
+const formatWan = (words: number) => `${(words / 10000).toFixed(1)} 万字`
+const formatDay = (date: Date) => `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
+---
+
+<div class="sb-archive" data-initial-category={categoryQuery ?? ''}>
+  <header class="sb-archive-head">
+    <div class="sb-archive-titlerow">
+      <h1 class="sb-article-title">博文</h1>
+    </div>
+    <p class="sb-archive-stats">共 <b>{filteredPosts.length}</b> 篇 · <b>{formatWan(totalWords)}</b> · 始于 {firstYear}.{String((firstDate?.getMonth() ?? 0) + 1).padStart(2, '0')}</p>
+    <div class="sb-catfilter" role="group" aria-label="按分类筛选">
+      <button type="button" data-cat="" aria-pressed={!categoryQuery}>全部<span data-full={filteredPosts.length}>{filteredPosts.length}</span></button>
+      {categories.map(category => {
+        const count = filteredPosts.filter(post => categoryFor(post.data.title).id === category.id).length
+        return <button type="button" data-cat={category.id} aria-pressed={categoryQuery === category.id}><i style={`background:${category.color}`} />{category.label}<span data-full={count}>{count}</span></button>
+      })}
+    </div>
+  </header>
+
+  <nav class="sb-yearnav" aria-label="按年份跳转">
+    {years.map(({ year, posts: yearPosts }) => <a href={`#y-${year}`}>{year}<span data-full={yearPosts.length}>{yearPosts.length}</span></a>)}
+  </nav>
+
+  {years.map(({ year, posts: yearPosts, months, words }) => (
+    <section class="sb-ayear" id={`y-${year}`} aria-labelledby={`y-${year}-title`}>
+      <h2 class="sb-ayear-title" id={`y-${year}-title`}>{year}<span data-full={`${yearPosts.length} 篇 · ${formatWan(words)}`}>{yearPosts.length} 篇 · {formatWan(words)}</span></h2>
+      <ol class="sb-amonths">
+        {months.map(({ month, posts: monthPosts }) => (
+          <li class="sb-amonth" id={`m-${year}-${String(month).padStart(2, '0')}`} aria-label={`${monthNames[month]}文章`}>
+            <div class="sb-amonth-body">
+              {monthPosts.map(post => {
+                const category = categoryFor(post.data.title)
+                const cover = post.data.ogImage
+                return (
+                  <a class:list={['sb-arow', { 'has-cover': Boolean(cover) }]} href={`/${post.data.link}/`} data-cat={category.id}>
+                    {cover && <span class="sb-arow-cover"><img src={cover} alt="" loading="lazy" decoding="async" onerror="this.closest('.sb-arow-cover')?.remove(); this.closest('.sb-arow')?.classList.remove('has-cover')" /></span>}
+                    <span class="sb-arow-text">
+                      <span class="sb-arow-title">{post.data.title}</span>
+                      <span class="sb-arow-desc">{post.data.description}</span>
+                    </span>
+                    <span class="sb-arow-meta">
+                      <span class="sb-arow-cat" title={category.label}><i style={`background:${category.color}`} />{category.label}</span>
+                      <time datetime={post.data.pubDate.toISOString()}>{formatDay(post.data.pubDate)}</time>
+                    </span>
+                  </a>
+                )
+              })}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+</div>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookArchiveBooted'
+    const cleanupKey = '__shirebookArchiveCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeArchive = () => {
+      window[cleanupKey]?.()
+
+      const buttons = [...document.querySelectorAll('.sb-catfilter button[data-cat]')]
+      const rows = [...document.querySelectorAll('.sb-arow')]
+      const months = [...document.querySelectorAll('.sb-amonth')]
+      const years = [...document.querySelectorAll('.sb-ayear')]
+      const yearLinks = [...document.querySelectorAll('.sb-yearnav a')]
+      const yearNav = document.querySelector('.sb-yearnav')
+      const archive = document.querySelector('.sb-archive')
+      if (!archive) return
+      const state = { category: '' }
+      const controller = new AbortController()
+
+      const isVisible = (row, category) => !category || (row.dataset.cat ?? '').split(' ').includes(category)
+      const syncVisibility = () => {
+        months.forEach(month => { month.hidden = !month.querySelector('.sb-arow:not([hidden])') })
+        years.forEach(year => {
+          year.hidden = !year.querySelector('.sb-amonth:not([hidden])')
+          const visibleRows = year.querySelectorAll('.sb-arow:not([hidden])').length
+          const count = year.querySelector('.sb-ayear-title span')
+          if (count) count.textContent = state.category ? `${visibleRows} 篇` : (count.dataset.full ?? count.textContent)
+          const yearLink = yearLinks.find(link => link.hash === `#${year.id}`)
+          if (yearLink) {
+            yearLink.hidden = year.hidden
+            const yearCount = yearLink.querySelector('span')
+            if (yearCount) yearCount.textContent = state.category ? String(visibleRows) : (yearCount.dataset.full ?? yearCount.textContent)
+          }
+        })
+      }
+
+      let yearNavTicking = false
+      const updateYearNav = () => {
+        yearNavTicking = false
+        if (!yearNav) return
+        const stickyTop = Number.parseFloat(getComputedStyle(yearNav).top) || 0
+        yearNav.classList.toggle('is-stuck', yearNav.getBoundingClientRect().top <= stickyTop + 0.5)
+        let current = document.querySelector('.sb-ayear:not([hidden])')
+        years.forEach(year => {
+          if (!year.hidden && year.getBoundingClientRect().top <= 160) current = year
+        })
+        yearLinks.forEach(link => link.classList.toggle('is-current', link.hash === `#${current?.id}`))
+      }
+      const requestYearNavUpdate = () => {
+        if (yearNavTicking) return
+        yearNavTicking = true
+        requestAnimationFrame(updateYearNav)
+      }
+      const apply = () => {
+        buttons.forEach(button => {
+          const active = button.dataset.cat === state.category
+          button.setAttribute('aria-pressed', String(active))
+          const count = button.querySelector('span')
+          if (count) count.textContent = count.dataset.full ?? count.textContent
+        })
+        rows.forEach(row => { row.hidden = !isVisible(row, state.category) })
+        syncVisibility()
+        const url = new URL(window.location.href)
+        if (state.category) url.searchParams.set('category', state.category)
+        else url.searchParams.delete('category')
+        history.replaceState(null, '', url)
+        requestYearNavUpdate()
+      }
+
+      buttons.forEach(button => button.addEventListener('click', () => {
+        state.category = button.dataset.cat ?? ''
+        apply()
+      }, { signal: controller.signal }))
+      const query = new URLSearchParams(window.location.search)
+      state.category = archive.dataset.initialCategory || query.get('category') || ''
+      apply()
+      window.addEventListener('scroll', requestYearNavUpdate, { passive: true, signal: controller.signal })
+      updateYearNav()
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeArchive)
+    initializeArchive()
+  })()
+</script>

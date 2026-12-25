@@ -1,0 +1,99 @@
+{
+  "name": "@hyoban/trip-map",
+  "version": "0.1.0",
+  "description": "A map of the places your posts were written at, and a player that replays your trips along their routes, on Mapbox GL JS.",
+  "keywords": [
+    "map",
+    "mapbox",
+    "mapbox-gl",
+    "player",
+    "route",
+    "timeline",
+    "travel",
+    "trip"
+  ],
+  "homepage": "https://github.com/hyoban/hyoban.cc/tree/main/packages/trip-map#readme",
+  "bugs": "https://github.com/hyoban/hyoban.cc/issues",
+  "license": "MIT",
+  "author": "Stephen Zhou",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hyoban/hyoban.cc.git",
+    "directory": "packages/trip-map"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./dom": "./src/dom.ts",
+    "./preview": "./src/preview.ts",
+    "./styles.css": "./src/styles.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "main": "./dist/index.mjs",
+    "types": "./dist/index.d.mts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./client": {
+        "types": "./dist/client.d.mts",
+        "default": "./dist/client.mjs"
+      },
+      "./dom": {
+        "types": "./dist/dom.d.mts",
+        "default": "./dist/dom.mjs"
+      },
+      "./preview": {
+        "types": "./dist/preview.d.mts",
+        "default": "./dist/preview.mjs"
+      },
+      "./styles.css": "./dist/styles.css",
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "vp pack && node scripts/build-styles.mjs",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@mapbox/mapbox-gl-language": "^1.0.1",
+    "@types/geojson": "^7946.0.16",
+    "mapbox-gl": "3.33.0",
+    "number-flow": "~0.6.2",
+    "supercluster": "^9.1.0"
+  },
+  "devDependencies": {
+    "@hyoban/drawer": "workspace:*",
+    "@mapbox/tiny-sdf": "2.2.0",
+    "@types/three": "0.186.0",
+    "happy-dom": "^21.0.4",
+    "magic-string": "1.4.5",
+    "sharp": "^0.35.5",
+    "three": "0.186.1",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "sharp": "^0.35.0",
+    "three": ">=0.160.0"
+  },
+  "peerDependenciesMeta": {
+    "sharp": {
+      "optional": true
+    },
+    "three": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

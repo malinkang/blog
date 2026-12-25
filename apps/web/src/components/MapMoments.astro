@@ -1,0 +1,175 @@
+---
+import CheckinEntry from '@/components/CheckinEntry.astro'
+import MomentEntry from '@/components/MomentEntry.astro'
+import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
+import type { NotionDiaryEntry } from '@/data/notion-diary'
+import { getMonthPath, isLived, isMapCheckin, type MapRecord } from '@/moments'
+
+// A year's Moments and check-ins for the list beside the map, alike and newest first: its months to pick one
+// by (or the whole year), then each month's, each with its day and time on one line. The map fetches it as a fragment for a year picked there
+// (see pages/map/[year]/moments.astro), and a year's page renders it in place. A month's
+// page renders only that month's, leaving the rest to the fragment, which the map
+// fetches once another is picked (`data-trip-map-moments-month-only`).
+
+interface Props {
+  /** The one month rendered, of those of the year; every month without one. */
+  month?: number | undefined
+  /** The year's Moments and check-ins, oldest first. */
+  moments: MapRecord[]
+  /** Synced records from Notion, shown in the same month timeline. */
+  notionEntries?: NotionDiaryEntry[]
+  year: number
+}
+
+const { month: pickedMonth, moments, notionEntries = [], year } = Astro.props
+const getMonth = (moment: MapRecord) => Number.parseInt(moment.dateKey.slice(5, 7), 10)
+const notionByMonth = Map.groupBy(notionEntries, entry => Number.parseInt(entry.date.slice(5, 7), 10))
+const momentsByMonth = Map.groupBy(moments, getMonth)
+const monthNumbers = [...new Set([...momentsByMonth.keys(), ...notionByMonth.keys()])].sort((first, second) => second - first)
+const months = monthNumbers.map(month => ({
+  month,
+  moments: (momentsByMonth.get(month) ?? []).toReversed(),
+  notionEntries: notionByMonth.get(month) ?? [],
+}))
+const firstMoment = months.find(({ month }) => pickedMonth === undefined || month === pickedMonth)?.moments[0]
+
+type TimelineItem =
+  | { kind: 'moment', value: MapRecord, timestamp: string }
+  | { kind: 'notion', value: NotionDiaryEntry, timestamp: string }
+
+function timestampForMoment(moment: MapRecord) {
+  return 'occurredAt' in moment && typeof moment.occurredAt === 'string'
+    ? moment.occurredAt
+    : `${moment.dateKey}T00:00:00.000Z`
+}
+
+function timestampForEntry(entry: NotionDiaryEntry) {
+  return entry.timestamp || `${entry.date}T00:00:00.000Z`
+}
+
+function timelineFor(monthMoments: MapRecord[], monthNotionEntries: NotionDiaryEntry[]): TimelineItem[] {
+  return [
+    ...monthMoments.map(value => ({ kind: 'moment' as const, value, timestamp: timestampForMoment(value) })),
+    ...monthNotionEntries.map(value => ({ kind: 'notion' as const, value, timestamp: timestampForEntry(value) })),
+  ].toSorted((first, second) => second.timestamp.localeCompare(first.timestamp))
+}
+---
+
+<!-- The whole year, and its months with Moments; 3rem tall, which the months' headings
+     stay below. -->
+<nav class="map-moments__months" aria-label={`${year} 年按月份查看`}>
+  <a class="map-moments__month" href={`/map/${year}/`} data-trip-map-month-all aria-current={pickedMonth === undefined ? 'true' : undefined}>全年</a>
+  {
+    // The month picked links back to the whole year, as pressing it again goes.
+    months.toReversed().map(({ month, moments: monthMoments, notionEntries: monthNotionEntries }) => (
+      <a class="map-moments__month map-moments__month--number" href={`/map/${year}/${month === pickedMonth ? '' : `${String(month).padStart(2, '0')}/`}`} data-trip-map-month={month} aria-current={month === pickedMonth ? 'true' : undefined} aria-label={`${month} 月`} title={`${month} 月 ${monthMoments.length + monthNotionEntries.length} 条记录`}>
+        {month}
+      </a>
+    ))
+  }
+</nav>
+{
+  months.filter(({ month }) => pickedMonth === undefined || month === pickedMonth).map(({ month, moments: monthMoments, notionEntries: monthNotionEntries }) => (
+    <section data-trip-map-moments-month={month} data-trip-map-count={monthMoments.length + monthNotionEntries.length} aria-labelledby={`trip-map-moments-${year}-${month}`}>
+      {/* Only for the whole year: a month picked is the list's own title. */}
+      <h2 class="map-moments__heading" id={`trip-map-moments-${year}-${month}`} data-trip-map-moments-heading hidden={pickedMonth !== undefined}>
+        {/* A month of plans alone has none in the calendar. */}
+        {monthMoments.some(isLived)
+          ? <a href={getMonthPath(`${year}-${String(month).padStart(2, '0')}`)} title={`在日历中查看 ${year} 年 ${month} 月`}>{month} 月</a>
+          : <b>{month} 月</b>}
+        <span>{monthMoments.length + monthNotionEntries.length} 条记录</span>
+      </h2>
+      {/* The list's first Moment is in view as the sidebar opens, at any width. */}
+      {timelineFor(monthMoments, monthNotionEntries).map(item => item.kind === 'notion'
+        ? <NotionDiaryRecord entry={item.value} variant="map" />
+        : isMapCheckin(item.value)
+          ? <CheckinEntry checkin={item.value} placeLink />
+          : <MomentEntry date="day" moment={item.value} priorityMedia={item.value === firstMoment ? 'all' : undefined} />)}
+    </section>
+  ))
+}
+
+<style>
+  /* Both reach out to the sidebar's edges, across its padding. */
+  .map-moments__months {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    margin-inline: -1.25rem;
+    overflow-x: auto;
+    padding: 0.5rem 0.75rem;
+    background: var(--color-bg);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .map-moments__month {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    height: 2rem;
+    padding-inline: 0.625rem;
+    border-radius: 9999px;
+    color: var(--color-tx-2);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-inline);
+        color: var(--color-tx);
+      }
+    }
+
+    &[aria-current] {
+      background: var(--color-tx);
+      color: var(--color-bg);
+    }
+  }
+
+  .map-moments__month--number {
+    min-width: 2rem;
+  }
+
+  .map-moments__heading {
+    position: sticky;
+    top: 3rem;
+    z-index: 1;
+    margin-inline: -1.25rem;
+    padding: 0.5rem 1.25rem;
+    background: var(--color-bg);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+
+    & :is(a, b) {
+      color: inherit;
+      font-weight: inherit;
+      text-decoration: none;
+
+      @media (hover: hover) {
+        &:hover {
+          text-decoration-line: underline;
+        }
+      }
+    }
+
+    & span {
+      margin-left: 0.5rem;
+      color: var(--color-tx-3);
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+</style>

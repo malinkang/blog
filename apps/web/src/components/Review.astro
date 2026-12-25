@@ -1,0 +1,2169 @@
+---
+import { getTripPath } from '@/trip-path'
+import { getAssetUrl, getCoverThumbnailUrl, getThumbnailUrl } from '@/asset-url'
+import SitePage from '@/components/SitePage.astro'
+import YearFootprint from '@/components/YearFootprint.astro'
+import YearMosaic from '@/components/YearMosaic.astro'
+import cities from '@/data/boundaries/cities.json'
+import Layout from '@/layouts/Layout.astro'
+import YearCardsLayout from '@/layouts/YearCardsLayout.astro'
+import YearCardMark from '@/components/YearCardMark.astro'
+import {
+  getMomentHeadline,
+  getMomentPagePath,
+  getMomentPath,
+  getMoments,
+  getLivedTrips,
+  type Moment,
+} from '@/moments'
+import { getLifeCollage, getYearCollage } from '@/card-data'
+import { formatAmount, formatYuan } from '@/money'
+import { formatBillAmount } from '@/moments/bills'
+import { getShowcaseMedia } from '@/moments/showcase'
+import { getTripCollage } from '@/moments/trip-images'
+import { getPageCardPath, getPageTitle } from '@/page-cards'
+import { buildRouteGlyph, buildYearMap, getTripLine } from '@/year-map'
+import { buildYearReview, getCityName, getYearMeals } from '@/year-review'
+import YearDriving from '@/components/YearDriving.astro'
+import { getCarSummary } from '@/car'
+import { readDevices, readPlaces } from '@/data/store'
+import { getSortedPosts } from '@/utils'
+import type { FogRegions } from '@hyoban/trip-map'
+import { dealYear } from '@/year-random'
+import { SITE_HOST, site } from '@/site-config'
+
+// A year at a glance (src/year-review.ts): its counts; every day of it as a tile and a few
+// days worth going back to; then where it went, from its footprint on a map drawn at build
+// time (src/year-map.ts) and its trips by the shapes of their routes, down to what it ate;
+// then how the car drove it; and last the devices bought. A whole life's (/life/) keeps to
+// what only adds up across the years: its counts, each year linking to its own, the
+// footprint, the menu and the car, leaving the days, trips and devices to the years.
+//
+// Everything here stays inside the page's column at the narrowest wide layout (a 672px
+// screen): the long share picture (src/year-share-pictures.ts) draws the column alone at
+// that width, so what spills past it sideways is cut off. A part that spreads wider on a big
+// screen, like .year-wide, must come back to the column's width there.
+//
+// With `cards` (/<year>/share/, /life/share/), the same parts as share cards instead, a
+// picture each for WeChat Moments' grid or Xiaohongshu (src/layouts/YearCardsLayout.astro):
+// what fits a card rather than all of it, the trips' covers without the list under them, the
+// menu's first course with the others counted, and the car's driving apart from what it cost.
+interface Props {
+  /** The year, or none for every year. */
+  year?: number
+  previous?: number | undefined
+  next?: number | undefined
+  /** Every year with a review, oldest first. */
+  years: number[]
+  /** The review as share cards, a part each. */
+  cards?: boolean
+}
+
+const { year, previous, next, years, cards = false } = Astro.props
+const life = year === undefined
+const moments = await getMoments()
+const { span: carSpan } = await getCarSummary()
+// Only the years the car's records reach into, from its first day to the latest capture,
+// and a life with a car in it; none on a site without a car.
+const drove =
+  carSpan !== undefined &&
+  (life || (carSpan.start.slice(0, 4) <= String(year) && String(year) <= carSpan.end.slice(0, 4)))
+const regions = cities as FogRegions
+const numberFormat = new Intl.NumberFormat('zh-CN')
+const formatNumber = (value: number) => numberFormat.format(value)
+// A life's days say their year too.
+const formatDay = (dateKey: string) => {
+  const [dayYear, month, day] = dateKey.split('-').map(Number)
+  return `${life ? `${dayYear} 年 ` : ''}${month} 月 ${day} 日`
+}
+const allTrips = getLivedTrips(moments)
+const review = buildYearReview(year, moments, allTrips, regions)
+const lastDateKey = moments.at(-1)?.dateKey ?? ''
+const ongoing =
+  life || (lastDateKey.startsWith(String(year)) && year >= new Date().getFullYear())
+
+const map = buildYearMap(
+  regions,
+  Object.fromEntries(review.cities.lit.map((city) => [city.id, city.count])),
+  review.trips.map((trip) => ({ id: trip.id, lines: getTripLine(trip.legs) })),
+  review.moments.flatMap((moment) =>
+    moment.locations.map(({ latitude, longitude }) => [longitude, latitude] as const),
+  ),
+)
+/** The most photos a picture chooses among each visit (src/year-random.ts). */
+const PICKS = 6
+/** What a picture with others to choose from names for src/year-random.ts. */
+const pickFrom = (photos: string[]) =>
+  photos.length > 1 ? JSON.stringify(photos.slice(0, PICKS)) : undefined
+/** A picture showing the first of `photos` until src/year-random.ts picks one of them. */
+const pictureOf = (photos: string[]) => ({ src: photos[0]!, pick: pickFrom(photos) })
+const trips = review.trips.map((trip) => ({
+  trip,
+  glyph: buildRouteGlyph(getTripLine(trip.legs)),
+  covers: getTripCollage(trip, review.moments, PICKS),
+}))
+const tripDays = review.trips.reduce((total, trip) => total + trip.dayCount, 0)
+/** The most trips shown as covers; past it, the longest are, the rest longer than a day listed under them. */
+const FEATURED_TRIPS = 6
+const featuredIds = new Set(
+  trips.length <= FEATURED_TRIPS
+    ? trips.map(({ trip }) => trip.id)
+    : trips
+        .toSorted(
+          ({ trip: first }, { trip: second }) =>
+            second.dayCount - first.dayCount ||
+            second.drivingKm - first.drivingKm ||
+            second.placeCount - first.placeCount,
+        )
+        .slice(0, FEATURED_TRIPS)
+        .map(({ trip }) => trip.id),
+)
+const featuredTrips = trips.filter(({ trip }) => featuredIds.has(trip.id))
+// With more than the covers, a day's trip isn't listed under them.
+const otherTrips = trips.filter(({ trip }) => !featuredIds.has(trip.id) && trip.dayCount > 1)
+/** When a trip set out. */
+const tripDate = (trip: { start: string }) =>
+  `${Number(trip.start.slice(5, 7))}.${Number(trip.start.slice(8, 10))}`
+/** How long a trip was, and how far the car drove on it. */
+const tripMeta = (trip: { dayCount: number; drivingKm: number }) =>
+  `${trip.dayCount} 天${trip.drivingKm > 0 ? ` ${formatNumber(trip.drivingKm)} km` : ''}`
+const topCities = review.cities.lit.slice(0, 6)
+// How many cities were first reached, where there's a year before to be new against.
+const showFirstVisits = (life || previous !== undefined) && review.firstVisits.length > 0
+/**
+ * The stills of these Moments, photos and videos' posters but no utility ones, `width` wide;
+ * those taller than the `aspect` of the box they cover come cropped to it.
+ */
+const photosOf = (dayMoments: Moment[], width: number, aspect = Infinity) =>
+  dayMoments
+    .flatMap((moment) => getShowcaseMedia(moment.media))
+    .map((item) => (item.type === 'video' ? item.poster : item.src))
+    .filter((image) => image !== undefined)
+    .map((image) => getCoverThumbnailUrl(image, width, aspect))
+// The year's meals as a menu: the ones worth having again as its specials, the rest as
+// its everyday dishes and the bad ones struck out; each with a photo of it, what it cost
+// a head when the bill was kept, and its city unless its name says it, linking to its Moment.
+const allPlaces = readPlaces()
+const meals = getYearMeals(review.moments).map((meal) => {
+  const division = allPlaces[meal.moment.locations[0]?.id ?? '']?.division
+  const city = division?.city && getCityName(division.city)
+  const bill = meal.moment.food?.bill
+  return {
+    ...meal,
+    city: city && !meal.name.includes(city) ? city : undefined,
+    fullCity: city,
+    photo: photosOf([meal.moment], 96, 1)[0],
+    price: bill && `${formatBillAmount(bill.amount / (bill.people ?? 1), bill.currency ?? 'CNY')}${bill.people ? '/人' : ''}`,
+  }
+})
+const menuCities = new Set(meals.map((meal) => meal.fullCity).filter(Boolean)).size
+const menuRows = [
+  { title: '招牌', verdicts: ['good'] },
+  { title: '家常', verdicts: ['ok', undefined] },
+  { title: '避雷', verdicts: ['bad'] },
+]
+  .map((row) => ({ ...row, meals: meals.filter((meal) => row.verdicts.includes(meal.verdict)) }))
+  .filter((row) => row.meals.length > 0)
+const postLinks = new Set((await getSortedPosts()).map((post) => post.data.link))
+const devices = Object.entries(readDevices())
+  .filter(([, device]) => !life && device.bought.on.startsWith(String(year)))
+  .sort(([, first], [, second]) => first.bought.on.localeCompare(second.bought.on))
+  .map(([id, device]) => ({
+    ...device,
+    // Its own post, when one was written about it.
+    href: postLinks.has(id) ? `/${id}/` : '/use/',
+  }))
+/** The most dishes a card's menu lists of its first course: on a tall card; on a square, 8. */
+const MENU_CARD_DISHES = 12
+const devicesSpent = devices.reduce((total, device) => total + device.bought.price, 0)
+const between = (start: string, end: string) =>
+  review.moments.filter((moment) => moment.dateKey >= start && moment.dateKey <= end)
+
+// The year's numerals, or a life's title, cut out of its photos, a month's each in two
+// rows, drawn as one picture by /<year>/collage.webp.ts or /life/collage.webp.ts.
+const collage = life ? getLifeCollage(years, moments) : getYearCollage(year, moments)
+const collageUrl = life ? '/life/collage.webp' : `/${year}/collage.webp`
+const heading = life ? '人生' : String(year)
+const name = life ? '这些年' : `${year} 年`
+// What the share pictures are named and stamped for, and shared as.
+const shareKey = life ? 'life' : String(year)
+const shareTitle = life ? '人生' : `${year} 年`
+
+const headline = (moment: Moment) => getMomentHeadline(moment, 24)?.headline ?? '一张照片'
+
+const description = `${name}记下了什么，去了哪里。`
+// A life's years, each with what it adds up to, linking to its own review.
+const yearRows = life
+  ? years.map((at) => {
+      const of = buildYearReview(at, moments, allTrips, regions)
+      return {
+        year: at,
+        moments: of.moments.length,
+        days: of.dayCount,
+        cities: of.cities.lit.length,
+        trips: of.trips.length,
+      }
+    })
+  : []
+const [firstMoment] = review.moments
+const lastMoment = review.moments.at(-1)
+const statsOf = (of: typeof review) => [
+  { value: of.moments.length, label: '个时刻' },
+  { value: of.photoCount, label: '张照片' },
+  { value: of.dayCount, label: '天有记录' },
+  { value: of.cities.lit.length, label: '个城市' },
+  { value: of.drivingKm, label: '公里自驾' },
+]
+const stats = statsOf(review)
+  // The car's own distance leads its section in the years it drove, so not here as well.
+  .filter((stat) => stat.label !== '公里自驾' || (stat.value > 100 && !drove))
+const highlights = [
+  firstMoment && {
+    kicker: '第一条',
+    title: headline(firstMoment),
+    date: formatDay(firstMoment.dateKey),
+    href: getMomentPagePath(firstMoment),
+    layout: 'single',
+    pictures: [photosOf([firstMoment], 480, 1)],
+  },
+  review.busiestDay.count > 1 && {
+    kicker: '最满的一天',
+    title: `记了 ${review.busiestDay.count} 条`,
+    date: formatDay(review.busiestDay.dateKey),
+    href: getMomentPath(review.busiestDay.dateKey),
+    // Four of the day's photos in a grid, a different four each visit.
+    layout: 'grid',
+    pictures: photosOf(between(review.busiestDay.dateKey, review.busiestDay.dateKey), 320, 2)
+      .slice(0, 4)
+      .map((photo) => [photo]),
+    set: photosOf(between(review.busiestDay.dateKey, review.busiestDay.dateKey), 320, 2).slice(0, 12),
+  },
+  review.streak.days > 1 && {
+    kicker: '最长连续记录',
+    title: `连续 ${review.streak.days} 天`,
+    date: `${formatDay(review.streak.start)}起`,
+    href: getMomentPath(review.streak.start),
+    // A strip for each day of the run, one of its photos in it.
+    layout: 'strips',
+    pictures: Map.groupBy(between(review.streak.start, review.streak.end), (moment) => moment.dateKey)
+      .values()
+      .map((dayMoments) => photosOf(dayMoments, 320))
+      .filter((photos) => photos.length > 0)
+      .take(7)
+      .toArray(),
+  },
+  lastMoment &&
+    lastMoment !== firstMoment && {
+      kicker: ongoing ? '最近一条' : '最后一条',
+      title: headline(lastMoment),
+      date: formatDay(lastMoment.dateKey),
+      href: getMomentPagePath(lastMoment),
+      layout: 'single',
+      pictures: [photosOf([lastMoment], 480, 1)],
+    },
+]
+  .filter((highlight) => highlight !== undefined && highlight !== false)
+  // Each picture with the photos it may show; a set's share theirs, dealt without repeats.
+  .map((highlight) => ({
+    ...highlight,
+    pictures: highlight.pictures.filter((photos) => photos.length > 0).map(pictureOf),
+    set: 'set' in highlight && highlight.set.length > 4 ? JSON.stringify(highlight.set) : undefined,
+  }))
+
+// A year's charging and spending share a card; a life's, with what owning the car cost,
+// take one each.
+const carCostCards = life
+  ? [
+      { key: 'charging', title: '充电', part: 'charging' as const },
+      { key: 'spending', title: '花费', part: 'spending' as const },
+    ]
+  : [{ key: 'car-costs', title: '充电和花费', part: 'money' as const }]
+// The cards, in order, each numbered on its mark.
+const cardKeys = [
+  'hero',
+  yearRows.length > 0 && 'years',
+  year !== undefined && 'days',
+  !life && 'moments',
+  review.cities.lit.length > 0 && 'footprint',
+  !life && trips.length > 0 && 'trips',
+  menuRows.length > 0 && 'menu',
+  drove && 'driving',
+  ...(drove ? carCostCards.map((card) => card.key) : []),
+  devices.length > 0 && 'devices',
+].filter((key) => key !== false)
+const cardMark = (key: string) => ({ path: shareKey, index: cardKeys.indexOf(key) + 1, count: cardKeys.length })
+const Shell = cards ? YearCardsLayout : Layout
+const Page = cards ? Fragment : SitePage
+---
+
+<Shell
+  title={getPageTitle({ heading })}
+  shareTitle={shareTitle}
+  description={description}
+  image={cards ? undefined : await getPageCardPath(Astro.url.pathname)}
+>
+  <Page>
+    {/* Before the page is read: its motion following the scroll where the browser can do
+        that; else what's still to come hidden until the script below reveals it, unless the
+        page is coming back to where it was part way down (the layout's script), what's on
+        screen there at once rather than rising in once it has scrolled. And the year's hand
+        begun, ahead of its first picture (src/year-random.ts). Without script, all shows as
+        it is. */}
+    <script
+      is:inline
+      set:html={cards
+        ? `(${dealYear})('start')`
+        : `if (CSS.supports('animation-timeline: view()')) document.documentElement.classList.add('year-scroll'); else if (!(history.state?.scrollY > 0)) document.documentElement.classList.add('year-motion');(${dealYear})('start')`}
+    />
+    <header class:list={['year-hero', { 'year-card': cards }]} data-year-deal>
+      <h1 class:list={{ 'is-collage': collage }} style={collage && `background-image: url("${collageUrl}")`}>
+        {heading}
+      </h1>
+      <dl class="year-stats">
+        {
+          stats.map((stat, index) => (
+            <div style={`--index: ${index}`}>
+              <dt>{stat.label}</dt>
+              <dd>
+                <span class="year-stats__value">
+                  {/* The final count, unseen, holds its width while the shown one rolls up to it. */}
+                  <span class="year-stats__final" aria-hidden="true">{formatNumber(stat.value)}</span>
+                  <span data-value={stat.value}>{formatNumber(stat.value)}</span>
+                </span>
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      {cards && <YearCardMark {...cardMark('hero')} />}
+    </header>
+
+    {
+      yearRows.length > 0 && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-years">
+          <h2 id="year-years">每一年</h2>
+          <p class="year-lead">
+            <span>
+              {yearRows.length}<small>年</small>
+            </span>
+          </p>
+          <ol class="year-years">
+            {yearRows.map((row, index) => (
+              <li style={`--index: ${index}`}>
+                <a href={`/${row.year}/`}>
+                  <span class="year-years__year">{row.year}</span>
+                  <span class="year-years__counts">
+                    {row.moments} 个时刻 {row.days} 天 {row.cities} 个城市
+                    {row.trips > 0 && ` ${row.trips} 次出行`}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+          {cards && <YearCardMark {...cardMark('years')} />}
+        </section>
+      )
+    }
+
+    {
+      year !== undefined && (
+        <section class:list={['year-section', 'year-wide', { 'year-card': cards }]} aria-labelledby="year-days">
+          <h2 id="year-days">每一天</h2>
+          {cards && (
+            <p class="year-lead">
+              <span>
+                {review.dayCount}<small>天有记录</small>
+              </span>
+              {review.streak.days > 1 && (
+                <span>
+                  {review.streak.days}<small>天最长连续</small>
+                </span>
+              )}
+            </p>
+          )}
+          <YearMosaic year={year} moments={review.moments} trips={review.trips} />
+          {cards && <YearCardMark {...cardMark('days')} />}
+        </section>
+      )
+    }
+
+    {
+      !life && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-moments">
+          <h2 id="year-moments">一些瞬间</h2>
+          <ul class="year-highlights">
+            {
+              highlights.map((highlight, index) => (
+                <li style={`--index: ${index}`}>
+                  <a href={highlight.href}>
+                    <span
+                      class:list={['year-highlights__art', `is-${highlight.layout}`]}
+                      style={`--count: ${highlight.pictures.length}`}
+                      data-pick-set={highlight.set}
+                    >
+                      {highlight.pictures.map((picture) => (
+                        <img src={picture.src} alt="" loading="lazy" decoding="async" data-pick={picture.pick} />
+                      ))}
+                    </span>
+                    <span class="year-highlights__kicker">{highlight.kicker}</span>
+                    <span class="year-highlights__title">{highlight.title}</span>
+                    <span class="year-highlights__date">{highlight.date}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          {cards && <YearCardMark {...cardMark('moments')} />}
+        </section>
+      )
+    }
+
+    {
+      review.cities.lit.length > 0 && (
+        <section class:list={['year-section', 'year-wide', { 'year-card': cards }]} aria-labelledby="year-footprint">
+          <h2 id="year-footprint">足迹</h2>
+          <p class="year-lead">
+            <span>
+              {review.cities.provinces}<small>个省</small>
+            </span>
+            {showFirstVisits && (
+              <span>
+                {review.firstVisits.length}<small>座新城市</small>
+              </span>
+            )}
+          </p>
+          <YearFootprint map={map} label={`${name}去过的 ${review.cities.lit.length} 个城市和走过的路线`} />
+          <ol class="year-cities" aria-label="记下最多的城市">
+            {topCities.map((city, index) => (
+              <li data-city={city.id} style={`--share: ${city.count / topCities[0]!.count}; --index: ${index}`}>
+                <span class="year-cities__name">{city.name}</span>
+                <span class="year-cities__bar" />
+                <span class="year-cities__count">{city.count}</span>
+              </li>
+            ))}
+          </ol>
+          {cards && <YearCardMark {...cardMark('footprint')} />}
+        </section>
+      )
+    }
+
+    {
+      !life && trips.length > 0 && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-trips">
+          <h2 id="year-trips">出行</h2>
+          <p class="year-lead">
+            <span>
+              {trips.length}<small>次</small>
+            </span>
+            <span>
+              {tripDays}<small>天在路上</small>
+            </span>
+          </p>
+          <ul class="year-trips">
+            {featuredTrips.map(({ trip, glyph, covers }, index) => (
+              <li style={`--index: ${index}`}>
+                <a href={getTripPath(trip.id)} title={trip.title} data-trip-card={trip.id}>
+                  {covers[0] && (
+                    <img
+                      src={covers[0].thumbnail}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      data-pick={pickFrom(covers.map((cover) => cover.thumbnail))}
+                    />
+                  )}
+                  <svg viewBox={`0 0 ${glyph.width} ${glyph.width}`} aria-hidden="true" data-trip-card-route>
+                    <path d={glyph.d} transform={`translate(0 ${(glyph.width - glyph.height) / 2})`} pathLength="1" />
+                  </svg>
+                  <span class="year-trips__date">{tripDate(trip)}</span>
+                  <span class="year-trips__words">
+                    <span class="year-trips__title" data-trip-card-title>{trip.title}</span>
+                    <span class="year-trips__meta">{tripMeta(trip)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {cards && trips.length > featuredTrips.length && (
+            <p class="year-card__more">还有 {trips.length - featuredTrips.length} 次出行</p>
+          )}
+          {!cards && otherTrips.length > 0 && (
+            <ul
+              class="year-more-trips"
+              style={`--rows: ${Math.ceil(otherTrips.length / 2)}`}
+              aria-label="其他出行"
+            >
+              {otherTrips.map(({ trip }) => (
+                <li>
+                  <a href={getTripPath(trip.id)}>
+                    <span class="year-more-trips__date">{tripDate(trip)}</span>
+                    <span class="year-more-trips__title">{trip.title}</span>
+                    <span class="year-more-trips__meta">{tripMeta(trip)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cards && <YearCardMark {...cardMark('trips')} />}
+        </section>
+      )
+    }
+
+    {
+      menuRows.length > 0 && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-food">
+          <h2 id="year-food" class="sr-only">吃了什么</h2>
+          <div class="year-menu">
+            <header class="year-menu__head">
+              <span class="year-menu__year">{life ? `${years[0]}–${years.at(-1)}` : year}</span>
+              <span class="year-menu__title">{life ? '人生菜单' : '年度菜单'}</span>
+              <span class="year-menu__count">
+                {meals.length} 道{menuCities > 1 && ` ${menuCities} 城`}
+              </span>
+            </header>
+            {(cards ? menuRows.slice(0, 1) : menuRows).map((row) => (
+              <div class="year-menu__course">
+                <h3>
+                  {row.title}
+                  <span class="year-menu__rule" aria-hidden="true" />
+                  <span class="year-menu__note">{row.meals.length} 道</span>
+                </h3>
+                <ul class:list={{ 'is-struck': row.title === '避雷' }}>
+                  {(cards ? row.meals.slice(0, MENU_CARD_DISHES) : row.meals).map((meal, order) => (
+                    <li style={`--order: ${order}`}>
+                      <a href={getMomentPagePath(meal.moment)}>
+                        <span class="year-menu__plate">
+                          {meal.photo ? (
+                            <img src={meal.photo} alt="" loading="lazy" decoding="async" />
+                          ) : (
+                            <span class="i-lucide-utensils" aria-hidden="true" />
+                          )}
+                        </span>
+                        <span class="year-menu__dish">
+                          <span class="year-menu__name">{meal.name}</span>
+                          <span class="year-menu__meta">
+                            {(cards ? [meal.city, meal.price] : [formatDay(meal.moment.dateKey), meal.price]).filter(Boolean).join(' ')}
+                          </span>
+                        </span>
+                        {!cards && meal.city && (
+                          <>
+                            <span class="year-menu__leader" aria-hidden="true" />
+                            <span class="year-menu__city">{meal.city}</span>
+                          </>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {cards && menuRows.length > 1 && (
+              <p class="year-menu__rest">
+                {menuRows
+                  .slice(1)
+                  .map((row) => `${row.title} ${row.meals.length} 道`)
+                  .join(' · ')}
+              </p>
+            )}
+          </div>
+          {cards && <YearCardMark {...cardMark('menu')} />}
+        </section>
+      )
+    }
+
+    {
+      drove && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-driving">
+          <h2 id="year-driving">开车</h2>
+          <YearDriving {...(life ? {} : { year })} {...(cards ? { part: 'drive' as const } : {})} />
+          {cards && <YearCardMark {...cardMark('driving')} />}
+        </section>
+      )
+    }
+
+    {
+      drove &&
+        cards &&
+        carCostCards.map((card) => (
+          <section class="year-section year-card" aria-labelledby={`year-${card.key}`}>
+            <h2 id={`year-${card.key}`}>{card.title}</h2>
+            <YearDriving {...(life ? {} : { year })} part={card.part} />
+            <YearCardMark {...cardMark(card.key)} />
+          </section>
+        ))
+    }
+
+    {
+      devices.length > 0 && (
+        <section class:list={['year-section', { 'year-card': cards }]} aria-labelledby="year-devices">
+          <h2 id="year-devices">添置的</h2>
+          {devices.length > 1 && (
+            <p class="year-lead">
+              <span>
+                {devices.length}<small>件</small>
+              </span>
+              <span>
+                <small class="is-prefix">¥</small>
+                {formatAmount(devicesSpent)}
+              </span>
+            </p>
+          )}
+          <ul class="year-devices">
+            {devices.map((device, index) => (
+              <li style={`--index: ${index}`}>
+                <a class:list={{ 'has-image': device.image }} href={device.href}>
+                  {device.image && (
+                    <img
+                      class="year-devices__image"
+                      src={getThumbnailUrl(getAssetUrl(device.image), 240)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
+                  <span class="year-devices__category">{device.category}</span>
+                  <span class="year-devices__name">{device.name}</span>
+                  <span class="year-devices__meta">
+                    <span>{formatDay(device.bought.on)}</span> <span>{formatYuan(device.bought.price)}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {cards && <YearCardMark {...cardMark('devices')} />}
+        </section>
+      )
+    }
+
+    {!cards && (
+    <>
+    <nav class="year-nav" aria-label="其他年份" data-share-skip>
+      {previous !== undefined ? <a href={`/${previous}/`}>← {previous}</a> : <span />}
+      <div class="year-share" data-year-share={shareKey} data-share-title={shareTitle}>
+        <button class="year-share__toggle" type="button" aria-controls="year-share-options" aria-expanded="false" data-share-toggle>
+          分享图片
+        </button>
+        <span class="sr-only" role="status" data-share-status />
+        <div class="year-share__options" id="year-share-options" data-share-options hidden>
+          <button type="button" data-share-mode="long">
+            长图<span>整页一张</span>
+          </button>
+          <button type="button" data-share-mode="square">
+            朋友圈<span>方图，九宫格</span>
+          </button>
+          <button type="button" data-share-mode="portrait">
+            小红书<span>3:4 竖图</span>
+          </button>
+        </div>
+      </div>
+      {next !== undefined ? <a class="year-nav__next" href={`/${next}/`}>{next} →</a> : <span />}
+    </nav>
+    {/* The site's mark at the foot of the share picture, seen only while it is drawn: its
+        avatar waits, hidden, until then, when the drawing has it loaded. */}
+    <footer class="year-share-mark" aria-hidden="true">
+      <img src={getAssetUrl('site/avatar-80.webp')} alt="" width="40" height="40" loading="lazy" />
+      <span>{site.author}</span>
+      <span class="year-share-mark__url">{SITE_HOST}/{shareKey}</span>
+    </footer>
+    </>
+    )}
+    {/* As soon as the page is read: the year's hand finished (src/year-random.ts). */}
+    <script is:inline set:html={`(${dealYear})('finish')`} />
+  </Page>
+</Shell>
+
+<script>
+  import { dealYear, keepSeed } from '@/year-random'
+  import { initializeYearShare } from '@/year-share'
+
+  // The page's motion, each piece once: the counts roll up from nothing as it opens, and
+  // each section rises in the first time it scrolls into view, its parts following on.
+  const DELAY = 250
+  const STAGGER = 80
+  const DURATION = 1100
+  const easeOut = (progress: number) => 1 - (1 - progress) ** 3
+
+  // Each count rolls up from nothing as its stat rises in: the same delay as the CSS gives
+  // the stat, one after another.
+  function countUp(values: HTMLElement[]) {
+    const format = new Intl.NumberFormat('zh-CN')
+    for (const element of values) element.textContent = format.format(0)
+    const start = performance.now()
+    const frame = (now: number) => {
+      let running = false
+      values.forEach((element, index) => {
+        const elapsed = now - start - (DELAY + index * STAGGER)
+        const progress = easeOut(Math.min(1, Math.max(0, elapsed / DURATION)))
+        if (progress < 1) running = true
+        element.textContent = format.format(Math.round(Number(element.dataset.value) * progress))
+      })
+      if (running) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }
+
+  // Pointing at a city in the list or on the map marks it in both.
+  function initializeCityLinks() {
+    const section = document.querySelector<HTMLElement>('[aria-labelledby="year-footprint"]')
+    if (!section) return
+    const mark = (id?: string) => {
+      for (const element of section.querySelectorAll<HTMLElement | SVGElement>('[data-city]'))
+        element.classList.toggle('is-active', element.dataset.city === id)
+    }
+    section.addEventListener('pointerover', (event) => {
+      mark((event.target as Element).closest<HTMLElement>('[data-city]')?.dataset.city)
+    })
+    section.addEventListener('pointerleave', () => mark())
+  }
+
+  // A part that has played all the way in stays in, rather than going back out scrolled
+  // back up: cancelled, a CSS animation leaves the part as it is at its end, and isn't
+  // started again while its name stays the same.
+  function keepPlayed() {
+    let playing = document.getAnimations().filter((animation) => !(animation.timeline instanceof DocumentTimeline))
+    const controller = new AbortController()
+    let frame = 0
+    let settle = 0
+    const check = () => {
+      frame = 0
+      playing = playing.filter((animation) => {
+        if (animation.effect?.getComputedTiming().progress !== 1) return true
+        animation.cancel()
+        return false
+      })
+      if (playing.length === 0) controller.abort()
+    }
+    // Every frame while it scrolls, and once more after: the timelines can catch up a frame
+    // behind the last scroll.
+    const schedule = () => {
+      frame ||= requestAnimationFrame(check)
+      clearTimeout(settle)
+      settle = window.setTimeout(check, 150)
+    }
+    document.addEventListener('scroll', schedule, { capture: true, passive: true, signal: controller.signal })
+    document.addEventListener('astro:before-swap', () => controller.abort(), { once: true, signal: controller.signal })
+    schedule()
+  }
+
+  function initializeMotion() {
+    const sections = document.querySelectorAll<HTMLElement>('.year-section')
+    if (sections.length === 0) return
+    const root = document.documentElement.classList
+    // The motion follows the scroll where the browser can do that, as the inline script
+    // above decided, or here for a page the router swapped in, its inline script not run.
+    const scrolled = CSS.supports('animation-timeline: view()')
+    if (scrolled) {
+      root.add('year-scroll')
+      keepPlayed()
+    }
+    // Back where it was part way down it keeps still, as the inline script above left it,
+    // or as the router swapped it in, hiding nothing.
+    if (!root.contains('year-motion') && history.state?.scrollY > 0) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const section of sections) section.classList.add('is-revealed')
+      return
+    }
+    countUp([...document.querySelectorAll<HTMLElement>('.year-stats__value [data-value]')])
+    if (scrolled) return
+    // A section rises in once a good part of it is in sight, of it or of the screen, which
+    // ever is less: one only peeking in from the bottom would draw its pictures out of sight.
+    const SEEN = 0.3
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const sight = Math.min(entry.boundingClientRect.height, entry.rootBounds?.height ?? innerHeight)
+          if (entry.intersectionRect.height < sight * SEEN) continue
+          entry.target.classList.add('is-revealed')
+          observer.unobserve(entry.target)
+        }
+      },
+      { threshold: Array.from({ length: 21 }, (_, step) => step / 20) },
+    )
+    for (const section of sections) observer.observe(section)
+  }
+
+  // First: dealing a page the router swapped in, the rest dealt inline already; then
+  // keeping the seed.
+  document.addEventListener('astro:page-load', () => {
+    dealYear()
+    keepSeed()
+  })
+  document.addEventListener('astro:page-load', initializeMotion)
+  document.addEventListener('astro:page-load', initializeCityLinks)
+  document.addEventListener('astro:page-load', initializeYearShare)
+</script>
+
+<style>
+  .year-hero {
+    & h1 {
+      width: fit-content;
+      margin-left: -0.06em;
+      font-size: clamp(6rem, 31vw, 13rem);
+      font-weight: 600;
+      line-height: 0.9;
+      letter-spacing: -0.06em;
+      font-variant-numeric: tabular-nums;
+
+      /* The numerals as windows onto the year's photos. */
+      &.is-collage {
+        font-weight: 900;
+        color: transparent;
+        background-color: var(--color-tx);
+        background-position: center;
+        background-size: cover;
+        background-clip: text;
+        -webkit-background-clip: text;
+      }
+    }
+
+  }
+
+  /* Two columns on a phone, so the second row lines up under the first; in a row where
+     there's room. */
+  .year-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+    margin-top: 2.5rem;
+
+    @media (width >= 40rem) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem 2.5rem;
+    }
+
+    & div {
+      display: flex;
+      flex-direction: column-reverse;
+    }
+
+    & dt {
+      color: var(--color-tx-2);
+      font-size: 0.875rem;
+    }
+
+    & dd {
+      font-size: 2.25rem;
+      font-weight: 700;
+      line-height: 2.75rem;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .year-section {
+    margin-top: 5rem;
+
+    & > h2 {
+      margin-bottom: 1rem;
+      color: var(--color-tx-2);
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+    }
+
+    & > h2:has(+ :global(.year-lead)) {
+      margin-bottom: 0.25rem;
+    }
+  }
+
+  /* A section's figures, set large under its name, each with its unit and kept apart from
+     the next; global, for the parts' own leads. */
+  :global(.year-lead) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 2rem;
+    margin-bottom: 1.25rem;
+    font-size: clamp(2.5rem, 10vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.year-lead > span) {
+    white-space: nowrap;
+  }
+
+  :global(.year-lead small) {
+    margin-left: 0.375rem;
+    color: var(--color-tx-2);
+    font-size: 1.125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  :global(.year-lead small.is-prefix) {
+    margin: 0 0.125rem 0 0;
+  }
+
+  /* The drawings take more than the column where there's room: up to 56rem, centred on it;
+     at 672px they are the column's width, which the share pictures rely on. */
+  .year-wide {
+    --wide: min(56rem, 100vw - 2rem);
+    width: var(--wide);
+    margin-inline: calc((100% - var(--wide)) / 2);
+
+    & > h2,
+    & > .year-lead {
+      max-width: 40rem;
+      margin-inline: auto;
+    }
+  }
+
+  .year-wide :global(figcaption) {
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  /* The longest trips as covers, two a row, each dimmed with its route drawn over it in
+     white and its name at the foot. */
+  .year-trips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+
+    @media (width >= 40rem) {
+      gap: 0.75rem;
+    }
+
+    & a {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      padding: 0.75rem 0.875rem;
+      border-radius: 0.625rem;
+      background: var(--color-tx-2);
+      color: #fff;
+      text-decoration: none;
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0) 45%);
+        content: '';
+      }
+    }
+
+    & img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.6) saturate(1.1);
+      transition:
+        scale 240ms var(--ease-out),
+        filter 240ms var(--ease);
+    }
+
+    & svg {
+      position: absolute;
+      top: 12%;
+      left: 20%;
+      z-index: 1;
+      width: 60%;
+      height: 54%;
+      overflow: visible;
+      filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+    }
+
+    & path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+
+    @media (hover: hover) {
+      & a:hover img {
+        scale: 1.06;
+        filter: brightness(0.45) saturate(1.1);
+      }
+    }
+  }
+
+  /* Going to the trip's page and back, the card opens into its photos and closes again
+     (src/trip-transition.ts), the date and the totals left out rather than growing and
+     shrinking with it: gone at once, and back in a moment once it's closed. */
+  .year-trips :is(.year-trips__date, .year-trips__meta) {
+    transition: opacity 240ms var(--ease-out);
+  }
+
+  .year-trips a[data-trip-transition] :is(.year-trips__date, .year-trips__meta) {
+    opacity: 0;
+    transition: none;
+  }
+
+  @keyframes year-trip-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  .year-trips__date {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.875rem;
+    z-index: 1;
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-trips__words {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .year-trips__title {
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .year-trips__meta {
+    color: rgb(255 255 255 / 0.75);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The rest of the trips, a line each under the covers, two columns on a wide screen read
+     down each in turn. */
+  .year-more-trips {
+    display: grid;
+    margin-top: 1rem;
+    border-top: 1px solid var(--color-border);
+
+    @media (width >= 40rem) {
+      grid-template-rows: repeat(var(--rows), auto);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-flow: column;
+      column-gap: 1.5rem;
+    }
+
+    & a {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding-block: 0.625rem;
+      border-bottom: 1px solid var(--color-border);
+      text-decoration: none;
+
+      @media (hover: hover) {
+        &:hover .year-more-trips__title {
+          text-decoration: underline;
+          text-underline-offset: 0.15em;
+        }
+      }
+    }
+  }
+
+  .year-more-trips__date,
+  .year-more-trips__meta {
+    flex: none;
+    color: var(--color-tx-2);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-more-trips__date {
+    min-width: 2.75rem;
+  }
+
+  .year-more-trips__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Cities by how much was written in each, as bars under the map, over its outline where
+     that reaches down past it. */
+  .year-cities {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    max-width: 40rem;
+    margin: 1.5rem auto 0;
+    font-variant-numeric: tabular-nums;
+
+    /* Each a box the whole width, the rows' gaps inside it, so pointing along the list
+       never falls between two cities and lets go of the one pointed at. */
+    & li {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: center;
+      padding-block: 0.1875rem;
+    }
+  }
+
+  .year-cities__bar {
+    width: calc(var(--share) * 100%);
+    height: 0.625rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-tx) calc(25% + var(--share) * 55%), var(--color-bg));
+  }
+
+  .year-cities__count {
+    color: var(--color-tx-2);
+    text-align: right;
+  }
+
+  /* A city pointed at, in the list or on the map, stands out in both. */
+  .year-cities li {
+    cursor: default;
+
+    & > * {
+      transition:
+        opacity 160ms var(--ease),
+        color 160ms var(--ease);
+    }
+  }
+
+  .year-cities:has(.is-active) li:not(.is-active) > * {
+    opacity: 0.35;
+  }
+
+  .year-cities li.is-active .year-cities__bar {
+    background: var(--color-tx);
+  }
+
+  /* The days worth going back to, as cards like the trips': their photos above, laid out
+     by what they are (one Moment, a full day, a run of days), the words below. */
+  .year-highlights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 0.75rem;
+
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    & a {
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+    }
+
+    & img {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      object-fit: cover;
+      transition: scale 180ms var(--ease);
+    }
+
+    @media (hover: hover) {
+      & a:hover img {
+        scale: 1.025;
+      }
+    }
+  }
+
+  .year-highlights__art {
+    display: grid;
+    gap: 2px;
+    aspect-ratio: 1;
+    overflow: hidden;
+    margin-bottom: 0.5rem;
+    border-radius: 0.625rem;
+    background: var(--color-inline);
+    border: 1px solid var(--color-border);
+
+    &:has(img) {
+      border: none;
+    }
+
+    &.is-grid {
+      grid-template-columns: repeat(min(var(--count), 2), minmax(0, 1fr));
+    }
+
+    &.is-grid:has(img:nth-child(3):last-child) img:first-child {
+      grid-row: span 2;
+    }
+
+    &.is-strips {
+      grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+    }
+  }
+
+  .year-highlights__kicker,
+  .year-highlights__date {
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-highlights__title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .year-highlights img,
+    .year-trips img {
+      transition: none;
+    }
+  }
+
+  .year-stats__value {
+    display: inline-grid;
+
+    & > span {
+      grid-area: 1 / 1;
+      text-align: right;
+    }
+  }
+
+  .year-stats__final {
+    visibility: hidden;
+  }
+
+  /* A life's years, a row each: the year large, what it adds up to beside it, the row
+     linking to the year's own review. */
+  .year-years {
+    display: grid;
+    border-top: 1px solid var(--color-border);
+
+    & a {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.25rem 1.25rem;
+      padding-block: 0.875rem;
+      border-bottom: 1px solid var(--color-border);
+      text-decoration: none;
+
+      @media (hover: hover) {
+        &:hover .year-years__year {
+          text-decoration: underline;
+          text-decoration-thickness: 2px;
+          text-underline-offset: 0.15em;
+        }
+      }
+    }
+  }
+
+  .year-years__year {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 2.5rem;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-years__counts {
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The meals as a menu card: a framed page with its year and title set like a
+     restaurant's, the courses under it, each dish a photo on a plate with its name, day
+     and price, dots leading to its city; the bad ones struck out. Two columns where
+     there's room. */
+  .year-menu {
+    --menu-serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', serif;
+    padding: 2rem 1rem 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-inline);
+    box-shadow:
+      inset 0 0 0 0.375rem var(--color-bg),
+      inset 0 0 0 calc(0.375rem + 1px) var(--color-border);
+
+    @media (width >= 40rem) {
+      padding: 2.25rem 2.25rem 1.75rem;
+    }
+  }
+
+  .year-menu__head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 2rem;
+    text-align: center;
+  }
+
+  .year-menu__year {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-indent: 0.3em;
+    font-variant-numeric: tabular-nums;
+
+    &::before,
+    &::after {
+      width: 2.5rem;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.5;
+      content: '';
+    }
+  }
+
+  .year-menu__title {
+    font-family: var(--menu-serif);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 2.25rem;
+    letter-spacing: 0.5em;
+    text-indent: 0.5em;
+  }
+
+  .year-menu__count {
+    color: var(--color-tx-2);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-menu__course {
+    & + & {
+      margin-top: 1.75rem;
+    }
+
+    & h3 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      font-family: var(--menu-serif);
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+    }
+
+    & ul {
+      display: grid;
+      column-gap: 2.25rem;
+
+      @media (width >= 40rem) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    & a {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding-block: 0.375rem;
+      text-decoration: none;
+
+      @media (width >= 40rem) {
+        padding-block: 0.5rem;
+      }
+
+      @media (hover: hover) {
+        &:hover .year-menu__plate {
+          rotate: -12deg;
+          scale: 1.08;
+        }
+
+        &:hover .year-menu__name {
+          text-decoration: underline;
+          text-underline-offset: 0.2em;
+        }
+      }
+    }
+  }
+
+  .year-menu__note {
+    flex-shrink: 0;
+    color: var(--color-tx-3);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-menu__rule {
+    flex: 1;
+    height: 1px;
+    background: var(--color-border);
+  }
+
+  /* A photo of the dish on a plate: round, with a rim. */
+  .year-menu__plate {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 3px;
+
+    @media (width >= 40rem) {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    border: 1px solid var(--color-border);
+    border-radius: 9999px;
+    background: var(--color-bg);
+    color: var(--color-tx-3);
+    transition:
+      rotate 300ms var(--ease-out),
+      scale 300ms var(--ease-out);
+
+    & img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: inherit;
+      object-fit: cover;
+    }
+  }
+
+  .year-menu__dish {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .year-menu__name {
+    overflow: hidden;
+    line-height: 1.375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .year-menu__meta,
+  .year-menu__city {
+    flex-shrink: 0;
+    color: var(--color-tx-3);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-menu__city {
+    color: var(--color-tx-2);
+  }
+
+  .year-menu__leader {
+    flex: 1;
+    min-width: 1rem;
+    align-self: center;
+    border-bottom: 1px dotted var(--color-tx-3);
+    opacity: 0.6;
+  }
+
+  .is-struck {
+    & .year-menu__name {
+      color: var(--color-tx-2);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    & .year-menu__plate img {
+      filter: grayscale(1);
+    }
+  }
+
+  .year-devices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.75rem;
+
+    & a {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 0.875rem 1rem;
+      border: 1px solid var(--color-border);
+      border-radius: 0.625rem;
+      text-decoration: none;
+      transition: background-color 140ms var(--ease);
+
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+
+  /* Its picture, when it has one, tilted in from the card's corner and lifting on hover. */
+  .year-devices .has-image {
+    position: relative;
+    overflow: hidden;
+    padding-right: 4.5rem;
+  }
+
+  .year-devices__image {
+    position: absolute;
+    right: 0.375rem;
+    bottom: -1.25rem;
+    width: 4rem;
+    height: 5rem;
+    object-fit: contain;
+    rotate: 12deg;
+    transition: translate 300ms var(--ease-out);
+
+    @media (hover: hover) {
+      a:hover > & {
+        translate: 0 -0.5rem;
+      }
+    }
+  }
+
+  .year-devices__category,
+  .year-devices__meta {
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The day and the price each kept whole, the price going under when they don't fit. */
+  .year-devices__meta span {
+    white-space: nowrap;
+  }
+
+  .year-devices__name {
+    font-weight: 500;
+  }
+
+  .year-nav {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    margin-top: 4rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .year-nav__next {
+    justify-self: end;
+  }
+
+  .year-share {
+    position: relative;
+  }
+
+  .year-share__toggle {
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-tx-2);
+    font: inherit;
+    font-size: 0.875rem;
+    transition:
+      background-color 140ms var(--ease),
+      color 140ms var(--ease),
+      scale 140ms var(--ease-out);
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+        color: var(--color-tx);
+      }
+    }
+
+    &:active {
+      scale: 0.97;
+    }
+
+    &[aria-disabled='true'] {
+      cursor: progress;
+    }
+  }
+
+  /* The two ways to share, above the button. */
+  .year-share__options {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 50%;
+    z-index: 1;
+    display: grid;
+    width: max-content;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-bg);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+    translate: -50% 0;
+    transform-origin: bottom center;
+
+    &:not([hidden]) {
+      animation: year-share-open 160ms var(--ease-out);
+    }
+
+    & button {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.5rem;
+      color: var(--color-tx);
+      font: inherit;
+      font-size: 0.875rem;
+      text-align: start;
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: var(--color-hover);
+        }
+      }
+
+      &:focus-visible {
+        background: var(--color-hover);
+      }
+    }
+
+    & span {
+      color: var(--color-tx-3);
+      font-size: 0.75rem;
+    }
+  }
+
+  @keyframes year-share-open {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
+  .year-share-mark {
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 4rem;
+    color: var(--color-tx-2);
+
+    & img {
+      border-radius: 999px;
+    }
+
+    & span:first-of-type {
+      color: var(--color-tx);
+      font-weight: 500;
+    }
+  }
+
+  .year-share-mark__url {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* While the share picture is drawn: its mark shown, and nothing caught mid-motion. */
+  :global(.is-sharing) {
+    & .year-share-mark {
+      display: flex;
+    }
+
+    & *,
+    & *::before,
+    & *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* Share cards (`cards`): each part a picture of its own the size the layout gives
+     (src/layouts/YearCardsLayout.astro), set in the middle of the room above its mark. */
+  .year-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: var(--card-width);
+    height: var(--card-height);
+    overflow: hidden;
+    /* In pixels, as the mark and the parts' names are: the same on every card, however far
+       its text is raised to fill it (src/year-share-pictures.ts). */
+    padding: 40px 40px 80px;
+    background: var(--color-bg);
+
+    & > h2 {
+      font-size: 17.5px;
+    }
+  }
+
+  /* A part's name and figures at the top of its card, the same place on every one, what
+     they're of in the middle of the room left under them. */
+  .year-section.year-card {
+    justify-content: flex-start;
+    margin: 0;
+
+    &::after {
+      margin-top: auto;
+      content: '';
+    }
+
+    & > :is(h2, .year-lead) + :global(:not(.year-lead, [data-card-named])),
+    & > h2 + :global([data-card-named] + *) {
+      margin-top: auto;
+    }
+  }
+
+  .year-wide.year-card {
+    width: var(--card-width);
+    margin-inline: 0;
+
+    & > :is(h2, .year-lead) {
+      margin-inline: 0;
+    }
+  }
+
+  /* The cover: the year large and the counts under it, all in the middle. */
+  .year-hero.year-card {
+    align-items: center;
+
+    /* The year as wide as the card's words. */
+    & h1 {
+      font-size: 11rem;
+    }
+
+    & .year-stats {
+      justify-content: center;
+      gap: 1rem 2.75rem;
+      margin-top: 2.25rem;
+    }
+
+    & .year-stats dd {
+      font-size: 2.75rem;
+      line-height: 3.25rem;
+    }
+  }
+
+  /* Tall, the counts two by two and larger under it. */
+  :global(html[data-ratio='portrait']) .year-hero.year-card {
+    & .year-stats {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 2rem 5rem;
+      margin-top: 3.5rem;
+    }
+
+    & .year-stats dd {
+      font-size: 3.75rem;
+      line-height: 4.25rem;
+    }
+
+    & .year-stats dt {
+      font-size: 1rem;
+    }
+  }
+
+  /* Tall, the days' rows further apart. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-mosaic) {
+    row-gap: 1.25rem;
+  }
+
+  /* A life's years, a row each, roomier on a tall card. */
+  :global(html[data-ratio='portrait']) .year-card .year-years a {
+    padding-block: 1.5rem;
+  }
+
+  /* The map with the cities beside it on a square, under it on a tall card. */
+  .year-card:has(> .year-cities) {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1.25rem;
+
+    &::after {
+      content: none;
+    }
+
+    & > :is(h2, .year-lead) {
+      grid-column: 1 / -1;
+    }
+
+    & > .year-cities {
+      margin: 0;
+    }
+
+    /* The outline kept to the map's own box, not out to the card's edge. */
+    & > :global(.year-footprint) {
+      overflow: hidden;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card:has(> .year-cities) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+
+    & > :global(.year-footprint) {
+      width: 80%;
+      margin-inline: auto;
+    }
+
+    & > .year-cities {
+      margin-top: 1rem;
+    }
+  }
+
+  /* The moments two a row, their photos wide on a square, larger on a tall card. */
+  .year-card .year-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+
+    & .year-highlights__art {
+      aspect-ratio: 2;
+      margin-bottom: 0.375rem;
+    }
+
+    & .year-highlights__title {
+      -webkit-line-clamp: 1;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card .year-highlights {
+    & .year-highlights__art {
+      aspect-ratio: 4 / 3;
+    }
+
+    & .year-highlights__title {
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  .year-card .year-trips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    & a {
+      aspect-ratio: 5 / 4;
+      padding: 0.625rem 0.75rem;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card .year-trips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & a {
+      aspect-ratio: 16 / 10;
+    }
+  }
+
+  .year-card__more {
+    margin-top: 0.75rem;
+    color: var(--color-tx-2);
+    font-size: 0.875rem;
+  }
+
+  /* The menu kept to its first course, closer set. */
+  .year-card .year-menu {
+    padding: 1.5rem 1.75rem 1.25rem;
+  }
+
+  .year-card .year-menu__head {
+    margin-bottom: 1rem;
+  }
+
+  .year-card .year-menu__course a {
+    padding-block: 0.25rem;
+  }
+
+  .year-card .year-menu__course li:nth-child(n + 9) {
+    display: none;
+  }
+
+  :global(html[data-ratio='portrait']) .year-card .year-menu__course li:nth-child(n + 9) {
+    display: revert;
+  }
+
+  .year-card .year-menu__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .year-card .year-menu__plate {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  /* What it charged and cost, closer set: the clock smaller beside its figures. */
+  .year-card :global(.year-clock) {
+    grid-template-columns: 11rem minmax(0, 1fr);
+
+    & svg {
+      width: 11rem;
+    }
+  }
+
+  /* The card's name says what these parts are; what owning the car cost keeps its own. */
+  .year-card :global(.year-driving__part[data-card-named]) {
+    display: none;
+  }
+
+  .year-card :global(.year-driving__part) {
+    margin-top: 1.5rem;
+  }
+
+  .year-card :global(.year-clock) {
+    margin-bottom: 1.25rem;
+  }
+
+  /* Charging on a card of its own (a life's), the clock larger. */
+  .year-card:not(:has(:global(.year-driving__bar))) :global(.year-clock) {
+    grid-template-columns: 14rem minmax(0, 1fr);
+
+    & svg {
+      width: 14rem;
+    }
+  }
+
+  /* Smaller still on a square that has the spending under it. */
+  :global(html[data-ratio='square']) .year-card:has(:global(.year-driving__bar)) :global(.year-clock) {
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+
+    & svg {
+      width: 9.5rem;
+    }
+  }
+
+  .year-card :global(.year-clock .year-driving__tiles) {
+    gap: 0.75rem 2rem;
+    margin-bottom: 0.75rem;
+  }
+
+  /* Tall, the clock large over its figures, side by side. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & svg {
+      width: 15rem;
+    }
+  }
+
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock figcaption) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock .year-driving__tiles) {
+    justify-content: space-between;
+  }
+
+  /* Its key under the clock it's the key to, over the figures. */
+  :global(html[data-ratio='portrait']) .year-card :global(.year-clock .year-driving__key) {
+    order: -1;
+    align-self: center;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Tall, the devices a row each, their pictures larger. */
+  :global(html[data-ratio='portrait']) .year-card .year-devices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+
+    & a {
+      padding: 1.25rem 1.5rem;
+    }
+
+    & .has-image {
+      padding-right: 8rem;
+    }
+
+    & .year-devices__image {
+      right: 1rem;
+      bottom: -1.75rem;
+      width: 6rem;
+      height: 7.5rem;
+    }
+
+    & .year-devices__name {
+      font-size: 1.125rem;
+    }
+  }
+
+  .year-menu__rest {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-tx-2);
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+
+  /* Motion, once each: the year rises in as the page opens and its counts follow; every
+     section rises in the first time it scrolls into view, then its parts in turn. A
+     section waits hidden only while the page's script is there to reveal it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .year-hero h1 {
+      animation: year-rise 900ms var(--ease-out) backwards;
+    }
+
+    .year-stats div {
+      animation: year-rise 700ms var(--ease-out) backwards;
+      animation-delay: calc(250ms + var(--index) * 80ms);
+    }
+
+    .year-section {
+      transition:
+        opacity 700ms var(--ease-out),
+        translate 700ms var(--ease-out);
+    }
+
+    :global(.year-motion) .year-section:not(.is-revealed) {
+      opacity: 0;
+      translate: 0 2rem;
+    }
+
+    .is-revealed {
+      & .year-cities__bar {
+        animation: year-bar-wipe 900ms var(--ease-out) backwards;
+        animation-delay: calc(500ms + var(--index) * 90ms);
+      }
+
+      /* A menu's first few are all that rise in one by one; the rest follow together. */
+      & .year-menu li {
+        animation: year-rise 600ms var(--ease-out) backwards;
+        animation-delay: calc(150ms + min(var(--order), 8) * 60ms);
+      }
+
+      & .year-trips li,
+      & .year-highlights li,
+      & .year-years li {
+        animation: year-rise 600ms var(--ease-out) backwards;
+        animation-delay: calc(150ms + min(var(--index), 12) * 90ms);
+      }
+
+      & .year-devices__image {
+        animation: year-device-peek 900ms var(--ease-out) backwards;
+        animation-delay: calc(300ms + var(--index) * 120ms);
+      }
+
+      & .year-trips path {
+        animation: year-trip-draw 1600ms var(--ease-out) backwards;
+        animation-delay: calc(500ms + min(var(--index), 12) * 150ms);
+      }
+    }
+  }
+
+  /* Where the browser ties animations to scrolling, all below the top moves with it instead
+     (the page's script leaves them to it): each part rises, wipes or draws in as it comes
+     into view, by how far it has, and once all the way in stays so (keepPlayed). Nothing waits
+     hidden for a script, and a page restored part way down is simply as far along as it's
+     scrolled. Here and in the parts, each is written out property by property, never as the
+     animation shorthand: the build's minifier folds a timeline into the shorthand, which
+     browsers don't take yet, dropping the whole declaration. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.year-scroll) {
+        & .year-section {
+          animation-name: year-rise;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 12rem;
+        }
+
+        & .year-trips li,
+        & .year-highlights li,
+        & .year-menu li,
+        & .year-devices li,
+        & .year-years li {
+          animation-name: year-rise;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 100%;
+        }
+
+        /* A section's figures rise one after the other, the parts' own leads too. */
+        & :global(.year-lead > span) {
+          animation-name: year-rise;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 100%;
+        }
+
+        & :global(.year-lead > span + span) {
+          animation-range: entry 40% cover 25%;
+        }
+
+        & .year-cities__bar {
+          animation-name: year-bar-wipe;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view();
+          animation-range: cover calc(8% + var(--index) * 3%) cover calc(30% + var(--index) * 3%);
+        }
+
+        /* A device's picture peeks up out of its card's corner as the card comes up; the
+           card clips it, so it follows the card's place rather than the card's box. */
+        & .year-devices li {
+          view-timeline: --device;
+        }
+
+        & .year-devices__image {
+          animation-name: year-device-peek;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --device;
+          animation-range: entry 40% cover 40%;
+        }
+
+        /* Each trip's route draws as its card comes up. */
+        & .year-trips li {
+          view-timeline: --trip;
+        }
+
+        & .year-trips path {
+          animation-name: year-trip-draw;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --trip;
+          animation-range: entry 50% cover 45%;
+        }
+      }
+    }
+  }
+
+  /* From below the card's edge, upright, up past its place and tilted, then settling.
+     Through transform, over the picture's own tilt (undone first, so it moves straight up
+     and turns to these angles): translate is left to its hover, whose transition an
+     animation of the same property, kept on once it's done, would stop from playing. */
+  @keyframes year-device-peek {
+    from {
+      transform: rotate(-12deg) translateY(5rem) rotate(-8deg);
+    }
+    70% {
+      transform: rotate(-12deg) translateY(-0.5rem) rotate(16deg);
+    }
+  }
+
+  @keyframes year-rise {
+    from {
+      opacity: 0;
+      translate: 0 1.25rem;
+    }
+  }
+
+  /* The bar's own shape, so its leading edge stays round while it wipes in. */
+  @keyframes year-bar-wipe {
+    from {
+      clip-path: inset(0 100% 0 0 round 999px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 999px);
+    }
+  }
+</style>

@@ -1,0 +1,46 @@
+{
+  "uid": "01KW48V4Z09RWXXJCJN0DFBZKA",
+  "at": "2026-06-27T18:08:44+08:00",
+  "place": "aranya",
+  "point": {
+    "lat": 39.65358,
+    "lng": 119.31629,
+    "from": "photo"
+  },
+  "parts": {
+    "text": {
+      "v": 1,
+      "text": "傍晚在园区里慢慢逛了一会儿。"
+    },
+    "media": {
+      "v": 1,
+      "items": [
+        {
+          "uid": "01KW48V4Z09QSCYJPRR48F7NW7",
+          "alt": "傍晚在阿那亚园区里逛逛",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8427.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw48v4z09rwxxjcjn0dfbzka/01-IMG_8427.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 1491078,
+            "etag": "37c5ca240bafc54ec3bb22f7598c7b81",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        }
+      ]
+    }
+  },
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

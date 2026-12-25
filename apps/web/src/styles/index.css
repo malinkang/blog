@@ -1,0 +1,840 @@
+/* The cascade layers, as the map's stylesheet expects them: the reset and the base styles
+   below, then mapbox-gl's (in `components`, see @hyoban/trip-map's styles.css). The site's
+   own styles, the components' included, come in no layer and so win over all of them. */
+@layer base, components;
+
+@import './reset.css' layer(base);
+@import './icons.css' layer(base);
+
+@media (prefers-color-scheme: dark) {
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+
+  --color-bg: #fdfdfc;
+  --color-border: #e9e9e7;
+  --color-inline: #f9f9f8;
+  --color-hover: #f3f2f0;
+
+  --color-tx: #21201c;
+  --color-tx-2: #63635e;
+  --color-tx-3: #73736c;
+
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --calendar-drawer-width: 27rem;
+
+  /* The translucent surface the map's and the calendar's floating controls share. */
+  --color-glass-border: color-mix(in srgb, var(--color-border) 82%, transparent);
+  --color-glass: color-mix(in srgb, var(--color-bg) 82%, transparent);
+
+  /* The drawers' colours (@hyoban/drawer): the map's sheets, a day of the calendar's. */
+  --drawer-background: var(--color-bg);
+  --drawer-foreground: var(--color-tx);
+  --drawer-border: var(--color-border);
+  --drawer-handle: var(--color-border);
+}
+
+/* Dark by the colour scheme, unless the map lit by the clock has the page light, and dark
+   whenever it has it dark (@hyoban/trip-map's `data-trip-map-scheme`). */
+@media (prefers-color-scheme: dark) {
+  :root:not(:has([data-trip-map-scheme='light'])) {
+    color-scheme: dark;
+
+    --color-bg: #111110;
+    --color-border: #2a2a28;
+    --color-inline: #191918;
+    --color-hover: #1d1d1b;
+
+    --color-tx: #eeeeec;
+    --color-tx-2: #b5b3ad;
+    --color-tx-3: #85837c;
+  }
+}
+
+:root:has([data-trip-map-scheme='dark']) {
+  color-scheme: dark;
+
+  --color-bg: #111110;
+  --color-border: #2a2a28;
+  --color-inline: #191918;
+  --color-hover: #1d1d1b;
+
+  --color-tx: #eeeeec;
+  --color-tx-2: #b5b3ad;
+  --color-tx-3: #85837c;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Add spacing between CJK and Latin text where the source has none. */
+    text-autospace: normal;
+  }
+
+  :is(p, li, blockquote, dd) {
+    text-wrap: pretty;
+  }
+
+  :is(h1, h2, h3, h4) {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-tx) 16%, transparent);
+  }
+
+  a {
+    text-decoration: underline;
+    text-decoration-color: var(--color-tx-3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    transition:
+      color 140ms ease,
+      text-decoration-color 140ms ease;
+  }
+
+  /* A text link turns muted on hover and its underline follows the text. */
+  a:hover {
+    color: var(--color-tx-2);
+    text-decoration-color: currentColor;
+  }
+
+  /* A list row's link holds more than its title, so the row drops the underline and the
+     title carries it, as any text link would. */
+  .link-text {
+    text-decoration: underline;
+    text-decoration-color: var(--color-tx-3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    transition: text-decoration-color 140ms ease;
+  }
+
+  a:hover .link-text {
+    color: var(--color-tx-2);
+    text-decoration-color: currentColor;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-tx);
+    outline-offset: 2px;
+  }
+}
+
+body {
+  /* For a drawer's backdrop, absolute rather than fixed where iOS Safari's bars float over
+     the page, to cover it beneath them as it scrolls (Base UI's iOS 26 note). */
+  position: relative;
+  padding: calc(2rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+    calc(2rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+  color: var(--color-tx);
+  background: var(--color-bg);
+
+  /* The map takes the whole window. */
+  &:has(.trip-map-page) {
+    overflow: hidden;
+    padding: 0;
+  }
+
+  @media (width < 56rem) {
+    &:has(.calendar-page, .day-drawer) {
+      padding-top: calc(1rem + env(safe-area-inset-top));
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* A day open in the calendar's drawer, which the page makes room for on its right: as
+     the drawer comes in and goes, with its easing, so the month moves with it. */
+  @media (width >= 56.0625rem) {
+    &:has(.day-drawer) {
+      padding-right: calc(var(--calendar-drawer-width) + 1rem);
+      transition: padding-right 450ms var(--ease-out);
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    &:has(.day-drawer[data-starting-style]),
+    html[data-calendar-day-entering] & {
+      padding-right: calc(1rem + env(safe-area-inset-right));
+    }
+
+    /* Going, and gone while the month is on its way. */
+    &:has(.day-drawer:is([data-ending-style], [hidden])) {
+      padding-right: calc(1rem + env(safe-area-inset-right));
+      transition-duration: var(--calendar-drawer-exit, 400ms);
+    }
+  }
+}
+
+@media (width >= 56.0625rem) {
+  html.calendar-drawer-open {
+    overflow: hidden;
+  }
+}
+
+/* The drawers' scrollbars (createScrollArea, where there's a mouse): as quiet as the rest,
+   a slim grey pill that shows while the pointer is over the drawer or it's scrolling, and
+   stops short of the drawer's rounded corners. */
+[data-scroll-area-scrollbar] {
+  padding: 0.5rem 0.1875rem;
+  border: 0;
+  opacity: 0;
+  transition: opacity 140ms ease;
+
+  &[data-orientation='vertical'] {
+    width: 0.75rem;
+  }
+
+  &:is([data-hovering], [data-scrolling]) {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+[data-scroll-area-thumb] {
+  background: color-mix(in srgb, var(--color-tx-3) 35%, transparent);
+  transition: background-color 140ms ease;
+
+  [data-scroll-area-scrollbar]:hover > &,
+  [data-scroll-area-scrollbar]:active > & {
+    background: color-mix(in srgb, var(--color-tx-3) 60%, transparent);
+  }
+}
+
+/* Kept for screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Only opt controls into position morphing for calendar/map mode changes. The back
+   link fades with the page instead: it sits far apart on the two pages on a wide
+   screen, and sliding it across pulls the eye away from the switch. */
+html[data-calendar-mode-transition] .calendar-mode-switch {
+  view-transition-name: calendar-mode-switch;
+}
+
+html[data-calendar-mode-transition] .calendar-mode-switch__indicator {
+  view-transition-name: calendar-mode-indicator;
+}
+
+html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='calendar'] {
+  view-transition-name: calendar-mode-calendar-label;
+}
+
+html[data-calendar-mode-transition] .calendar-mode-switch a[data-mode='map'] {
+  view-transition-name: calendar-mode-map-label;
+}
+
+@supports (view-transition-name: none) {
+  ::view-transition-group(calendar-mode-switch) {
+    animation-duration: 360ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 0;
+  }
+
+  ::view-transition-group(calendar-mode-indicator) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1;
+  }
+
+  ::view-transition-group(calendar-mode-calendar-label),
+  ::view-transition-group(calendar-mode-map-label) {
+    animation-duration: 360ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 2;
+  }
+
+  /* A trip's card and its page as one (src/trip-transition.ts): the card's cover opens
+     into the page's photos, its name rises into the title, and its route grows out over
+     the map, the small picture of it giving way at once to the large one so it stays sharp. */
+  ::view-transition-group(trip-cover),
+  ::view-transition-group(trip-title),
+  ::view-transition-group(trip-route) {
+    animation-duration: 480ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(trip-cover),
+  ::view-transition-new(trip-cover) {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  ::view-transition-old(trip-route) {
+    animation-duration: 120ms;
+  }
+
+  ::view-transition-new(trip-route) {
+    animation-duration: 160ms;
+  }
+
+  /* A year's label and its review's huge year as one, and a day's tile on the review's wall
+     and the day in the calendar (src/year-transition.ts): moved and grown in place, the
+     small one giving way to the large one early so it never shows blown up. */
+  ::view-transition-group(year-numeral),
+  ::view-transition-group(year-day) {
+    animation-duration: 480ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(year-numeral),
+  ::view-transition-new(year-numeral) {
+    height: 100%;
+  }
+
+  ::view-transition-old(year-numeral),
+  ::view-transition-old(year-day) {
+    animation-duration: 160ms;
+  }
+
+  ::view-transition-new(year-numeral),
+  ::view-transition-new(year-day) {
+    animation-duration: 240ms;
+  }
+
+  ::view-transition-old(year-day),
+  ::view-transition-new(year-day) {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* A month's days sliding the way time goes (src/calendar-month-transition.ts). */
+  html[data-calendar-month-step] :is(.calendar-grid, .calendar-agenda) {
+    view-transition-name: calendar-month;
+  }
+
+  ::view-transition-group(calendar-month) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(calendar-month) {
+    animation: calendar-month-out 200ms var(--ease) both;
+  }
+
+  ::view-transition-new(calendar-month) {
+    animation: calendar-month-in 280ms var(--ease-out) both;
+  }
+
+  html[data-calendar-month-step='earlier'] {
+    --calendar-month-shift: -1.5rem;
+  }
+
+  @keyframes calendar-month-out {
+    to {
+      opacity: 0;
+      translate: calc(var(--calendar-month-shift, 1.5rem) * -1) 0;
+    }
+  }
+
+  @keyframes calendar-month-in {
+    from {
+      opacity: 0;
+      translate: var(--calendar-month-shift, 1.5rem) 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+}
+
+/* Prose styles */
+.prose {
+  /* Headings */
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-size: 1em;
+    font-weight: 500;
+    line-height: 1.35;
+    margin-top: 2.2em;
+    margin-bottom: 0.6em;
+  }
+
+  & :is(h1, h2, h3, h4, h5, h6):first-child {
+    margin-top: 0;
+  }
+
+  /* Paragraphs */
+  & p {
+    margin: 1em 0;
+  }
+
+  /* Links */
+  & a {
+    overflow-wrap: anywhere;
+  }
+
+  /* Lists */
+  & :is(ul, ol) {
+    padding-left: 1.5em;
+    margin: 1em 0;
+  }
+
+  /* Keep nested lists compact */
+  & :is(ul, ol) :is(ul, ol) {
+    margin: 0.35em 0;
+  }
+
+  & ul {
+    list-style-type: disc;
+  }
+  & ol {
+    list-style-type: decimal;
+  }
+
+  & li {
+    margin: 0.45em 0;
+    padding-left: 0.15em;
+  }
+
+  & :is(ul, ol) :is(ul, ol) > li {
+    margin: 0.2em 0;
+  }
+
+  /* Blockquote */
+  & blockquote {
+    border-left: 2px solid var(--color-border);
+    padding: 0.1em 0 0.1em 1.1em;
+    margin: 1.6em 0;
+
+    & p {
+      margin: 0.6em 0;
+    }
+  }
+
+  /* Code */
+  & code {
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  & :not(pre) > code {
+    background: var(--color-inline);
+    border: 1px solid var(--color-border);
+    padding: 0.1em 0.35em;
+    border-radius: 0.3em;
+  }
+
+  /* Diagrams: Mermaid drawn by Pele at build time, and hand-drawn SVG, framed like code */
+  & figure.diagram {
+    background: var(--color-inline);
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    padding: 1em;
+    margin: 1.6em 0;
+
+    & svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    & figcaption {
+      color: var(--color-tx-3);
+      font-size: 0.875em;
+      text-align: center;
+      margin-top: 0.6em;
+    }
+  }
+
+  /* Clips: framed like code, sized by their own width and height */
+  & figure.video {
+    margin: 1.6em 0;
+
+    & video {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--color-inline);
+      border: 1px solid var(--color-border);
+      border-radius: 0.625rem;
+    }
+
+    & figcaption {
+      color: var(--color-tx-3);
+      font-size: 0.875em;
+      text-align: center;
+      margin-top: 0.6em;
+    }
+  }
+
+  & .pele {
+    --pele-bg: var(--color-inline);
+    --pele-fg: var(--color-tx);
+    --pele-muted: var(--color-tx-2);
+    --pele-line: var(--color-tx-3);
+    --pele-surface: var(--color-bg);
+    --pele-surface-alt: var(--color-hover);
+    --pele-border: var(--color-border);
+    --pele-accent: var(--color-tx);
+    --pele-font: var(--font-sans);
+    --pele-radius: 0.5rem;
+    --pele-series-1: var(--color-tx);
+    --pele-series-2: var(--color-tx-3);
+  }
+
+  /* Pre */
+  & pre {
+    background: var(--color-inline);
+    border: 1px solid var(--color-border);
+    padding: 1em 1.15em;
+    border-radius: 0.625rem;
+    overflow-x: auto;
+    margin: 1.6em 0;
+    line-height: 1.65;
+
+    & code {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      overflow-wrap: normal;
+    }
+  }
+
+  /* Folded code: a long listing behind its one-line summary */
+  & details {
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    margin: 1.6em 0;
+
+    & > summary {
+      cursor: pointer;
+      padding: 0.6em 1.15em;
+      color: var(--color-tx-2);
+      font-size: 0.875em;
+      border-radius: 0.625rem;
+      transition: background-color 140ms;
+
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &[open] > summary {
+      border-bottom: 1px solid var(--color-border);
+      border-radius: 0.625rem 0.625rem 0 0;
+    }
+
+    & > pre {
+      margin: 0;
+      border: 0;
+      border-radius: 0 0 0.625rem 0.625rem;
+    }
+  }
+
+  /* Horizontal rule */
+  & hr {
+    border: none;
+    margin: 2.5em 0;
+    text-align: center;
+
+    &::after {
+      content: '· · ·';
+      color: var(--color-tx-3);
+      letter-spacing: 0.5em;
+    }
+  }
+
+  /* Images */
+  & img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.625rem;
+    margin: 1.6em 0;
+  }
+
+  /* A trip's cover photos, from a link that stands alone in its paragraph */
+  & .trip-covers {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.375rem;
+    margin: 1.6em 0;
+
+    & img {
+      aspect-ratio: 1;
+      width: 100%;
+      object-fit: cover;
+      border-radius: 0.375rem;
+      margin: 0;
+    }
+
+    & figcaption {
+      grid-column: 1 / -1;
+      margin-top: 0.6em;
+      color: var(--color-tx-2);
+      font-size: 0.875em;
+      text-align: center;
+
+      /* The caption's link covers the photos too */
+      & a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+    }
+  }
+
+  /* Tables */
+  & table {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 1.25em 0;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+  }
+
+  & th,
+  & td {
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.55em 0.75em;
+    text-align: left;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+
+  /* Respect markdown table alignment markers */
+  & :is(th, td)[align='left'] {
+    text-align: left;
+  }
+
+  & :is(th, td)[align='center'] {
+    text-align: center;
+  }
+
+  & :is(th, td)[align='right'] {
+    text-align: right;
+  }
+
+  & tr > :not(:last-child) {
+    border-right: 1px solid var(--color-border);
+  }
+
+  & tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  & th {
+    background: var(--color-inline);
+  }
+}
+
+/* The car in 3D (src/car-model.ts), in the year review and in articles, the same in both:
+   out of the column to the year review's widest, as far as the screen has room, with room
+   made above and below for all it's drawn over, so as not to cover the text: 55% and 20% of
+   its height, a third of its width. */
+.car-model {
+  --width: min(56rem, 100vw - 2rem);
+  position: relative;
+  /* Above the figures after it, which rise in on a transform of their own. */
+  z-index: 1;
+  width: var(--width);
+  aspect-ratio: 3;
+  margin: calc(var(--width) / 3 * 0.55 + 0.5em) calc((100% - var(--width)) / 2)
+    calc(var(--width) / 3 * 0.2 + 0.5em);
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  /* The car is drawn bigger than the frame it takes up in the page, spilling up over what's
+     above, down over what's below, and out to the sides as far as the screen has room, for
+     its corners as it turns; only the frame itself takes a drag. */
+  --spill: max(0px, min(15%, (100vw - 100%) / 2 - 1rem));
+
+  & .car-model__still,
+  & canvas {
+    position: absolute;
+    top: -55%;
+    left: calc(-1 * var(--spill));
+    z-index: 1;
+    width: calc(100% + 2 * var(--spill));
+    max-width: none;
+    height: 175%;
+    margin: 0;
+    border-radius: 0;
+    pointer-events: none;
+  }
+
+  /* Out past the frame like the canvas, not held inside it as images are elsewhere. */
+  & .car-model__still {
+    object-fit: contain;
+  }
+
+  /* The model takes over from its still once it has drawn. */
+  & canvas {
+    opacity: 0;
+  }
+
+  &.is-ready canvas {
+    opacity: 1;
+  }
+
+  &.is-ready .car-model__still {
+    opacity: 0;
+  }
+
+  /* With the script the frame waits empty for the model rather than showing the still, parked
+     where the model would drive in from behind; the still only comes back if the model can't
+     be drawn. */
+  @media (scripting: enabled) {
+    &:not(.is-failed) .car-model__still {
+      opacity: 0;
+    }
+  }
+  /* Drawn as a picture to share (src/year-share-pictures.ts), the still in its place: a
+     WebGL canvas comes out blank. */
+  :root.is-sharing & canvas {
+    opacity: 0;
+  }
+
+  :root.is-sharing & .car-model__still {
+    opacity: 1;
+  }
+}
+
+/* The car's sound switch (src/car-model-client.ts), at the frame's corner over the car. */
+.car-model-sound {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 9999px;
+  background: var(--color-glass);
+  -webkit-backdrop-filter: blur(1rem);
+  backdrop-filter: blur(1rem);
+  color: var(--color-tx-3);
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    color: var(--color-tx);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-tx);
+    }
+  }
+}
+
+/* Who the speeding car is after (src/car-model.ts), a line under it in articles. */
+.car-model-credit {
+  color: var(--color-tx-3);
+  text-align: center;
+}
+
+/* The car's beams by dark (src/car-model-client.ts), drawn across the window by the car's
+   camera, past its canvas over the page, lightening what they fall on. */
+canvas.car-model-light {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* Held down, the car's canvas leaves its frame to cover the screen while it speeds off. */
+canvas.car-model-speeding {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* How fast the speeding car goes, and how far it's drifting (src/car-model-speed.ts), over
+   its canvas at the top of the screen, pale on the dark it makes. */
+.car-model-speedometer {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 1.5rem);
+  right: 0;
+  left: 0;
+  z-index: 101;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  color: #eeeeec;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  & strong {
+    font-size: clamp(2rem, 8vw, 2.75rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+
+  & small {
+    margin-left: 0.375rem;
+    color: #a6a6a0;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  & span {
+    color: #a6a6a0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .car-model :is(.car-model__still, canvas) {
+    transition: opacity 200ms var(--ease-out);
+  }
+}

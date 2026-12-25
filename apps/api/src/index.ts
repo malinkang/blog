@@ -1,0 +1,403 @@
+import { IMAGE_ORIGIN, SITE_HOST } from './site.ts'
+import type { Place } from '@hyoban/data-spec'
+import { createDataVChildren, locateDivision } from '@hyoban/data-spec/division'
+import { authorize } from './auth.ts'
+import { parseRowsCursor, readRows } from './copy.ts'
+import type { Bucket, UploadPart } from './bucket.ts'
+import { readPlace, readPlaces, readRevision, type Database } from './database.ts'
+import {
+  applyEntryChanges,
+  readCollection,
+  readCollections,
+  readEntry,
+  readEntrySnapshot,
+} from './entries.ts'
+import { error, HttpError, json, jsonText, readBody } from './http.ts'
+import { createRouteFetcher, fillRoutes, readTripRoutes, routeAgain } from './routes.ts'
+import { createTelegram, syncChannel } from './telegram.ts'
+import { readUpload, uploadMedia, type WriteContext, type WriteResult } from './writes.ts'
+
+// The API, the owner's alone: every request needs a token, and reads see everything,
+// drafts and private records included. `/v2` serves entries and collections
+// (entries.ts) and the places beside them. Records come back exactly as stored, in the shape
+// @hyoban/data-spec defines. A write the site shows first brings the trips' routes up to
+// date, when the write changed what the trips are built from,
+// then calls DEPLOY_HOOK_URL, when there is one, so the site builds again with them, and
+// posts what changed to the Telegram channel, also every quarter of an hour on the
+// Worker's schedule, which picks up what a run left.
+
+export interface Env {
+  DB: Database
+  BUCKET: Bucket
+  API_TOKENS?: string
+  DEPLOY_HOOK_URL?: string
+  /** Where new places' divisions are looked up, DataV's GeoAtlas; none without it. */
+  DIVISIONS_URL?: string
+  /** The bot that posts to the channel; nothing is posted without it. */
+  TELEGRAM_BOT_TOKEN?: string
+  /** The channel, as `@name`. */
+  TELEGRAM_CHAT_ID?: string
+}
+
+interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void
+}
+
+const DEFAULT_LIMIT = 100
+const MAX_LIMIT = 500
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/
+const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+export default {
+  fetch: handle,
+  scheduled(_controller: unknown, env: Env, executionContext: ExecutionContext) {
+    executionContext.waitUntil(postToChannel(env))
+  },
+}
+
+export async function handle(
+  request: Request,
+  env: Env,
+  executionContext?: ExecutionContext,
+): Promise<Response> {
+  try {
+    return await route(request, env, executionContext)
+  } catch (caught) {
+    if (caught instanceof HttpError) {
+      return error(caught.status, caught.message, caught.headers)
+    }
+
+    console.error(caught)
+
+    return error(500, 'Something went wrong.')
+  }
+}
+
+async function route(request: Request, env: Env, executionContext?: ExecutionContext) {
+  if (!(await authorize(request, env.API_TOKENS))) {
+    return error(
+      401,
+      request.headers.has('Authorization') ? 'Unknown token.' : 'The API needs a token.',
+      { 'WWW-Authenticate': 'Bearer' },
+    )
+  }
+
+  const url = new URL(request.url)
+  const segments = url.pathname.split('/').filter(Boolean)
+  const [version, collection, key, ...rest] = segments
+  const method = request.method
+  const db = env.DB
+
+  if (version === undefined) {
+    return method === 'GET'
+      ? json({ name: SITE_HOST, revision: await readRevision(db), assets: IMAGE_ORIGIN })
+      : notAllowed('GET')
+  }
+
+  if (version !== 'v2') {
+    return notFound()
+  }
+
+  const childrenOf = env.DIVISIONS_URL ? createDataVChildren(env.DIVISIONS_URL) : undefined
+  const locate = childrenOf && ((place: Place) => locateDivision(place, childrenOf))
+  const write = async <T>(run: (context: WriteContext) => Promise<WriteResult<T>>) => {
+    const result = await run({
+      db,
+      bucket: env.BUCKET,
+      now: timestamp(),
+      ...(locate && { locate }),
+    })
+
+    if (result.changesSite) {
+      executionContext?.waitUntil(afterSiteChange(env, result.changesRoutes ?? true))
+      executionContext?.waitUntil(postToChannel(env))
+    }
+
+    return result.status === 204
+      ? new Response(null, { status: 204 })
+      : json(result.body, result.status)
+  }
+
+  switch (collection) {
+    case 'entries': {
+      if (key === undefined || !ULID.test(key)) {
+        return notFound()
+      }
+
+      if (rest.length === 0) {
+        return method === 'GET' ? found(await readEntry(db, key)) : notAllowed('GET')
+      }
+
+      const [media, mediaUid, part, ...more] = rest
+
+      if (
+        media === 'media' &&
+        mediaUid &&
+        ULID.test(mediaUid) &&
+        (part === 'image' || part === 'video') &&
+        more.length === 0
+      ) {
+        const upload = { momentUid: key, mediaUid, part: part satisfies UploadPart } as const
+
+        switch (method) {
+          case 'PUT':
+            return write((context) => uploadMedia(context, request, upload))
+          case 'HEAD': {
+            // Whether the original is here, and its MD5, so the app sends only what isn't.
+            const stored = await readUpload(env.BUCKET, upload)
+
+            return new Response(
+              null,
+              stored ? { headers: { ETag: `"${stored.etag}"` } } : { status: 404 },
+            )
+          }
+          default:
+            return notAllowed('PUT, HEAD')
+        }
+      }
+
+      return notFound()
+    }
+    case 'collections': {
+      if (rest.length > 0) {
+        return notFound()
+      }
+
+      if (key === undefined) {
+        return method === 'GET' ? jsonText(await readCollections(db)) : notAllowed('GET')
+      }
+
+      return method === 'GET' ? found(await readCollection(db, key)) : notAllowed('GET')
+    }
+    case 'places': {
+      if (rest.length > 0) {
+        return notFound()
+      }
+
+      if (key === undefined) {
+        return method === 'GET' ? jsonText(await readPlaces(db)) : notAllowed('GET')
+      }
+
+      if (!ID.test(key)) {
+        return notFound()
+      }
+
+      return method === 'GET' ? found(await readPlace(db, key)) : notAllowed('GET')
+    }
+    case 'rows': {
+      if (key !== undefined) {
+        return notFound()
+      }
+
+      if (method !== 'GET') {
+        return notAllowed('GET')
+      }
+
+      const query = readRowsQuery(url.searchParams)
+
+      return 'error' in query ? error(400, query.error) : jsonText(await readRows(db, query))
+    }
+    case 'changes': {
+      if (key !== undefined) {
+        return notFound()
+      }
+
+      if (method !== 'POST') {
+        return notAllowed('POST')
+      }
+
+      const body = await readBody(request)
+
+      return write((context) => applyEntryChanges(context, body))
+    }
+    case 'export': {
+      if (key !== undefined) {
+        return notFound()
+      }
+
+      if (method !== 'GET') {
+        return notAllowed('GET')
+      }
+
+      return jsonText(await readEntrySnapshot(db))
+    }
+    case 'routes': {
+      if (key !== undefined) {
+        return notFound()
+      }
+
+      switch (method) {
+        case 'GET': {
+          const { text, etag } = await readTripRoutes(db)
+
+          return request.headers.get('If-None-Match') === etag
+            ? new Response(null, { status: 304, headers: { ETag: etag } })
+            : jsonText(text, 200, { ETag: etag })
+        }
+        case 'POST': {
+          // `?again=drives` has every drive routed again, a batch a fill, as after the
+          // drive router changed, `?again=trains` every train, as after the way trains are
+          // routed changed, and `?again=all` every leg, as after routes are kept finer; each
+          // leg keeps its old route until then.
+          const again = url.searchParams.get('again')
+
+          if (again !== null && again !== 'drives' && again !== 'trains' && again !== 'all') {
+            return error(400, 'again takes only drives, trains or all.')
+          }
+
+          const queued = again === null ? undefined : await routeAgain(db, again)
+          const result = await fillRoutes(
+            { db, bucket: env.BUCKET, now: timestamp() },
+            createRouteFetcher(),
+          )
+
+          return json(queued === undefined ? result : { ...result, queued })
+        }
+        default:
+          return notAllowed('GET, POST')
+      }
+    }
+    case 'build': {
+      if (key !== undefined) {
+        return notFound()
+      }
+
+      // For a write that went past the Worker, `pnpm data:push` or an import: it calls
+      // no deploy hook of its own, so the site would wait for the next change to build,
+      // and nothing posted to the channel until the schedule's next run.
+      if (method !== 'POST') {
+        return notAllowed('POST')
+      }
+
+      executionContext?.waitUntil(postToChannel(env))
+
+      return json({ started: await callDeployHook(env) }, 202)
+    }
+    default:
+      return notFound()
+  }
+}
+
+/**
+ * After a write the site shows: the trips' routes first, when the write changed what they
+ * are built from, so the build the deploy hook starts has them, with what `GET /v2/routes`
+ * answers worked out ahead of the app's next sync from the same read, then the hook. A
+ * write the trips don't see carried that answer on itself. None of them failing undoes
+ * the write.
+ */
+async function afterSiteChange(env: Env, changesRoutes: boolean) {
+  let routesKept = !changesRoutes
+
+  if (changesRoutes) {
+    try {
+      const result = await fillRoutes(
+        { db: env.DB, bucket: env.BUCKET, now: timestamp() },
+        createRouteFetcher(),
+      )
+
+      routesKept = true
+
+      if (result.fetched || result.removed || result.failed || result.left) {
+        console.log('Routes', result)
+      }
+    } catch (caught) {
+      console.error('Bringing the routes up to date failed', caught)
+    }
+  }
+
+  if (!routesKept) {
+    try {
+      await readTripRoutes(env.DB)
+    } catch (caught) {
+      console.error("Working out the trips' routes failed", caught)
+    }
+  }
+
+  await callDeployHook(env)
+}
+
+/** Has the site build again, when there is a deploy hook; whether the hook took it. */
+async function callDeployHook(env: Env) {
+  if (!env.DEPLOY_HOOK_URL) {
+    return false
+  }
+
+  try {
+    const response = await fetch(env.DEPLOY_HOOK_URL, { method: 'POST' })
+
+    if (!response.ok) {
+      console.error('The deploy hook answered', response.status, await response.text())
+    }
+
+    return response.ok
+  } catch (caught) {
+    console.error('The deploy hook failed', caught)
+    return false
+  }
+}
+
+/** Posts what changed to the Telegram channel, when there is a bot; a failure is logged, and the next run tries again. */
+export async function postToChannel(env: Env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+    return
+  }
+
+  try {
+    const result = await syncChannel({
+      db: env.DB,
+      bucket: env.BUCKET,
+      telegram: createTelegram(env.TELEGRAM_BOT_TOKEN),
+      chat: env.TELEGRAM_CHAT_ID,
+      fetchPhoto: (url) => fetch(url),
+      now: timestamp(),
+    })
+
+    if (result && (result.posted || result.edited || result.deleted)) {
+      console.log('Telegram', result)
+    }
+  } catch (caught) {
+    console.error('Posting to the Telegram channel failed', caught)
+  }
+}
+
+/** `?since=<revision>` or `?cursor=<next>`, and `?limit=`, for the rows. */
+function readRowsQuery(params: URLSearchParams) {
+  const limit = Number(params.get('limit') ?? DEFAULT_LIMIT)
+
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    return { error: `limit is a whole number from 1 to ${MAX_LIMIT}.` }
+  }
+
+  const cursorParam = params.get('cursor')
+
+  if (cursorParam !== null) {
+    const cursor = parseRowsCursor(cursorParam)
+
+    return cursor ? { cursor, limit } : { error: 'cursor is the next value of a page.' }
+  }
+
+  const since = Number(params.get('since') ?? 0)
+
+  if (!Number.isInteger(since) || since < 0) {
+    return { error: 'since is a revision, a whole number.' }
+  }
+
+  return { since, limit }
+}
+
+/** Now, to the second, as the records stamp times. */
+function timestamp() {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
+
+function found(record: string | null) {
+  return record ? jsonText(record) : notFound()
+}
+
+function notFound() {
+  return error(404, 'Not found.')
+}
+
+function notAllowed(allow: string) {
+  return error(405, `Use ${allow}.`, { Allow: allow })
+}

@@ -1,0 +1,41 @@
+{
+  "uid": "01KW99FD80Z9BE3QANJ7795FKN",
+  "at": "2026-06-29T16:56:00+08:00",
+  "place": "changli-station",
+  "reachedBy": "train",
+  "order": 4,
+  "parts": {
+    "checkin": {
+      "v": 1,
+      "venue": "昌黎站",
+      "source": {
+        "app": "phone"
+      }
+    },
+    "transit": {
+      "v": 1,
+      "number": "T5688",
+      "operator": "中国铁路",
+      "departs": "2026-06-29T16:56:00+08:00",
+      "arrives": "2026-06-29T19:40:00+08:00",
+      "distanceKm": 235,
+      "via": [
+        {
+          "name": "滦县",
+          "latitude": 39.7575,
+          "longitude": 118.6998
+        },
+        {
+          "name": "唐山北",
+          "latitude": 39.8149,
+          "longitude": 118.113
+        }
+      ]
+    }
+  },
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

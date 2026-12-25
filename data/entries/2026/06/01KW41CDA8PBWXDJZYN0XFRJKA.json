@@ -1,0 +1,87 @@
+{
+  "uid": "01KW41CDA8PBWXDJZYN0XFRJKA",
+  "at": "2026-06-27T15:58:21+08:00",
+  "end": "2026-06-27T16:19:54+08:00",
+  "place": "aranya",
+  "point": {
+    "lat": 39.65358,
+    "lng": 119.31629,
+    "from": "photo"
+  },
+  "parts": {
+    "text": {
+      "v": 1,
+      "text": "继续在海边玩水，孩子们玩得很开心。"
+    },
+    "media": {
+      "v": 1,
+      "items": [
+        {
+          "uid": "01KW41CDA882VYRMBZA5Z5JJG4",
+          "alt": "海边继续玩水",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8381.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw41cda8pbwxdjzyn0xfrjka/01-IMG_8381.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 1093933,
+            "etag": "6c4569d45436d19348f05cbdb9041366",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        },
+        {
+          "uid": "01KW41CDA8YFJF7WNGFXJSGJ0S",
+          "alt": "海边继续玩水",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8394.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw41cda8pbwxdjzyn0xfrjka/02-IMG_8394.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 852121,
+            "etag": "6a0400ec675f170d998df6889f0a2ab5",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        },
+        {
+          "uid": "01KW41CDA8HEV62SYS7NN8709V",
+          "alt": "海边继续玩水",
+          "type": "image",
+          "width": 2000,
+          "height": 1500,
+          "local": {
+            "uri": "/photos/arana-2026/originals/IMG_8409.jpg",
+            "copied": true
+          },
+          "published": {
+            "key": "moments/01kw41cda8pbwxdjzyn0xfrjka/03-IMG_8409.jpg",
+            "contentType": "image/jpeg",
+            "bytes": 1571546,
+            "etag": "6654cdfd0618e1f06e51620825837467",
+            "width": 2000,
+            "height": 1500,
+            "variants": []
+          }
+        }
+      ]
+    }
+  },
+  "published": {
+    "at": "2026-12-23T08:00:00Z"
+  },
+  "createdAt": "2026-12-23T08:00:00Z",
+  "updatedAt": "2026-12-23T08:00:00Z"
+}

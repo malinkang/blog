@@ -1,0 +1,105 @@
+{
+  "site": {
+    "url": "https://malinkang.com",
+    "title": "Malinkang",
+    "author": "Malinkang",
+    "tagline": "记录生活，也记录旅途",
+    "description": "写代码、做产品，也记录生活和旅途。",
+    "telegram": "",
+    "links": [
+      {
+        "href": "https://github.com/malinkang",
+        "label": "GitHub",
+        "icon": "i-simple-icons-github"
+      },
+      {
+        "href": "https://x.com/malinkang",
+        "label": "X",
+        "icon": "i-simple-icons-x"
+      },
+      {
+        "href": "/rss.xml",
+        "label": "RSS",
+        "icon": "i-simple-icons-rss"
+      },
+      {
+        "href": "mailto:malinkang@gmail.com",
+        "label": "malinkang@gmail.com",
+        "icon": "i-lucide-mail"
+      },
+      {
+        "href": "https://t.me/malinkang",
+        "label": "Telegram",
+        "icon": "i-simple-icons-telegram"
+      },
+      {
+        "href": "https://t.me/s/malinkang_travel",
+        "label": "Telegram 旅行频道",
+        "icon": "i-lucide-plane"
+      },
+      {
+        "href": "https://www.xiaohongshu.com/",
+        "label": "小红书",
+        "icon": "i-simple-icons-xiaohongshu"
+      },
+      {
+        "href": "https://bsky.app/",
+        "label": "Bluesky",
+        "icon": "i-simple-icons-bluesky"
+      },
+      {
+        "href": "https://www.threads.com/",
+        "label": "Threads",
+        "icon": "i-simple-icons-threads"
+      },
+      {
+        "href": "https://www.instagram.com/",
+        "label": "Instagram",
+        "icon": "i-simple-icons-instagram"
+      },
+      {
+        "href": "https://space.bilibili.com/",
+        "label": "哔哩哔哩",
+        "icon": "i-simple-icons-bilibili"
+      },
+      {
+        "href": "https://www.douyin.com/",
+        "label": "抖音",
+        "icon": "i-simple-icons-tiktok"
+      }
+    ]
+  },
+  "music": {
+    "neteasePlaylistId": 2948809894
+  },
+  "assets": {
+    "accountId": "",
+    "bucket": "",
+    "origin": ""
+  },
+  "api": {
+    "url": ""
+  },
+  "comments": {
+    "enabled": true,
+    "provider": "giscus",
+    "giscus": {
+      "repo": "malinkang/malinkang",
+      "repoId": "MDEwOlJlcG9zaXRvcnkzMTUwNzEyODU=",
+      "category": "General",
+      "categoryId": "DIC_kwDOEsebNc4CbSPg",
+      "mapping": "pathname",
+      "strict": "0",
+      "reactionsEnabled": "1",
+      "emitMetadata": "0",
+      "inputPosition": "top",
+      "theme": "light",
+      "lang": "zh-CN",
+      "loading": "lazy"
+    }
+  },
+  "github": "malinkang/blog",
+  "android": {
+    "applicationId": "com.malinkang.blog"
+  }
+}
