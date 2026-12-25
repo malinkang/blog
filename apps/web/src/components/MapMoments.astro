@@ -2,7 +2,7 @@
 import CheckinEntry from '@/components/CheckinEntry.astro'
 import MomentEntry from '@/components/MomentEntry.astro'
 import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
-import type { NotionDiaryEntry } from '@/data/notion-diary'
+import { dedupeReadingEntries, type NotionDiaryEntry } from '@/data/notion-diary'
 import { getMonthPath, isLived, isMapCheckin, type MapRecord } from '@/moments'
 
 // A year's Moments and check-ins for the list beside the map, alike and newest first: its months to pick one
@@ -29,7 +29,7 @@ const monthNumbers = [...new Set([...momentsByMonth.keys(), ...notionByMonth.key
 const months = monthNumbers.map(month => ({
   month,
   moments: (momentsByMonth.get(month) ?? []).toReversed(),
-  notionEntries: notionByMonth.get(month) ?? [],
+  notionEntries: dedupeReadingEntries(notionByMonth.get(month) ?? []),
 }))
 const firstMoment = months.find(({ month }) => pickedMonth === undefined || month === pickedMonth)?.moments[0]
 

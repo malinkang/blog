@@ -12,6 +12,7 @@ import MomentLightbox from '@/components/MomentLightbox.astro'
 import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
 import { mergeCalendarTimeline } from '@/calendar-dates'
 import {
+  dedupeReadingEntries,
   getNotionDiaryDisplayTitle,
   readNotionDiary,
   type NotionDiaryEntry,
@@ -105,7 +106,7 @@ const calendarDays: Array<CalendarDay | undefined> = Array.from({ length: firstW
 for (let day = 1; day <= daysInMonth; day += 1) {
   const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`
   const dayMoments = momentsByDate.get(dateKey) ?? []
-  const dayNotionEntries = notionEntriesByDate.get(dateKey) ?? []
+  const dayNotionEntries = dedupeReadingEntries(notionEntriesByDate.get(dateKey) ?? [])
   const allMedia = dayMoments.flatMap(moment => moment.media)
   const momentThumbnail = getShowcaseMedia(allMedia).find(item => item.type !== 'video' || item.poster)
   const notionThumbnails = dayNotionEntries
@@ -149,7 +150,9 @@ const activeCalendarDays = calendarDays.filter(
 )
 const today = getCalendarDateKey(new Date())
 const selectedMoments = selectedDate ? momentsByDate.get(selectedDate) ?? [] : []
-const selectedNotionEntries = selectedDate ? notionEntriesByDate.get(selectedDate) ?? [] : []
+const selectedNotionEntries = selectedDate
+  ? dedupeReadingEntries(notionEntriesByDate.get(selectedDate) ?? [])
+  : []
 const selectedTimeline = mergeCalendarTimeline(selectedMoments, selectedNotionEntries)
 const selectedDateIndex = selectedDate ? activeDateKeys.indexOf(selectedDate) : -1
 const previousDate = selectedDateIndex > 0 ? activeDateKeys[selectedDateIndex - 1] : undefined

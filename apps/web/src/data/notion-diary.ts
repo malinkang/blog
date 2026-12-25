@@ -131,3 +131,18 @@ export function getNotionDiaryDisplayTitle(
   if (entry.type !== 'reading-log') return title
   return title.replace(/^阅读记录\s*·\s*/, '').trim() || '阅读记录'
 }
+
+export function dedupeReadingEntries<
+  T extends Pick<NotionDiaryEntry, 'type' | 'date' | 'notionPageId' | 'metrics'>,
+>(entries: readonly T[]): T[] {
+  const readingLogBookDates = new Set<string>()
+  for (const entry of entries) {
+    if (entry.type !== 'reading-log') continue
+    const bookPageId = entry.metrics?.BookPageId
+    if (typeof bookPageId === 'string') readingLogBookDates.add(`${bookPageId}|${entry.date}`)
+  }
+  return entries.filter((entry) => {
+    if (entry.type !== 'reading' || !entry.notionPageId) return true
+    return !readingLogBookDates.has(`${entry.notionPageId}|${entry.date}`)
+  })
+}

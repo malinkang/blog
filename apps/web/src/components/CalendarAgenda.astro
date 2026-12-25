@@ -8,7 +8,7 @@ import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
 import { mergeCalendarTimeline } from '@/calendar-dates'
 import type { CalendarAnniversary } from '@/anniversaries'
 import type { ChinaCalendarDay } from '@/china-calendar'
-import type { NotionDiaryEntry } from '@/data/notion-diary'
+import { dedupeReadingEntries, type NotionDiaryEntry } from '@/data/notion-diary'
 import type { CarDay, Moment } from '@/moments'
 import type { ChatCharge } from '@/moments/trip-chat'
 
@@ -83,7 +83,8 @@ function formatShortDate(dateKey: string) {
             <div class="calendar-agenda__days">
               {agendaDays.map(day => {
                 const hasStatus = day.anniversaries.length > 0 || Boolean(day.chinaCalendarDay)
-                const timeline = mergeCalendarTimeline(day.moments, day.notionEntries)
+                const notionEntries = dedupeReadingEntries(day.notionEntries)
+                const timeline = mergeCalendarTimeline(day.moments, notionEntries)
 
                 return (
                   <section class="calendar-agenda__day" id={`agenda-${day.dateKey}`} tabindex="-1">
@@ -113,7 +114,7 @@ function formatShortDate(dateKey: string) {
                           {day.drive && <ChatRecordRow icon="i-lucide-car-front" title="用车" detailBelow detail={driveDetail(day.drive)} value={formatKm(day.drive.distanceMeters)} />}
                         </div>
                       )}
-                      {day.moments.length === 0 && day.notionEntries.length === 0 && day.anniversaries.length > 0 && (
+                      {day.moments.length === 0 && notionEntries.length === 0 && day.anniversaries.length > 0 && (
                         <p class="calendar-agenda__note">
                           {day.anniversaries.map(anniversary => anniversary.description).join('、')}
                         </p>
