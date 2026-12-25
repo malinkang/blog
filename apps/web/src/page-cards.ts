@@ -55,7 +55,7 @@ export interface PageText {
 export const CALENDAR_DESCRIPTION = '随手拍的照片，和想记住的小事。'
 export const MEDIA_TEXT: PageText = {
   heading: '影音推荐',
-  description: '我喜欢的电影、电视剧、音乐和书。',
+  description: '我喜欢的电影、音乐、书和播客。',
 }
 
 export function getPageTitle({ heading }: Pick<PageText, 'heading'>) {
@@ -327,7 +327,7 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
     path: '/media/',
     card: {
       title: MEDIA_TEXT.heading,
-      detail: `${countFor('movie')} 部作品 ${countFor('music')} 首歌 ${countFor('reading')} 本书`,
+      detail: `${countFor('movie')} 部作品 ${countFor('music')} 首歌 ${countFor('reading')} 本书 ${countFor('podcast')} 期播客`,
       panel: mediaPhotos.length ? { kind: 'posters', photos: mediaPhotos.slice(0, 6) } : undefined,
     },
   })
@@ -347,7 +347,9 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
       path: `/media/${category.value}/`,
       card: {
         title: `${MEDIA_TEXT.heading}\n${category.label}`,
-        detail: `${countFor(category.value)} 条记录`,
+        detail: category.value === 'podcast'
+          ? `${countFor(category.value)} 期播客`
+          : `${countFor(category.value)} 条记录`,
       },
     })
   }

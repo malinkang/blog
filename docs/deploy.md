@@ -9,25 +9,29 @@ static-assets binding and public variables.
 - Custom domain: `https://malinkang.com` (zone route `malinkang.com/*`).
 - Worker preview: `https://malinkang-blog.linkang-ma4769.workers.dev`.
 - Worker variables: `NOTION_DATA_SOURCE_MUSIC`.
-- Worker secrets: `NOTION_TOKEN_MUSIC`.
+- Worker secrets: `NOTION_TOKEN_MUSIC`, `NOTION_TOKEN_PODCAST`.
 
-The Worker serves `/api/notion/music/:pageId`, which fetches fresh audio and lyrics URLs
-from Notion at playback time. Cover images, lyrics files and the diary snapshot are
-checked in under `apps/web/public/notion-diary/` and `data/notion-diary.json`.
+The Worker serves `/api/notion/media/:pageId?source=music|podcast` (and keeps
+`/api/notion/music/:pageId` for compatibility), which fetches fresh audio, lyrics or transcript
+URLs from Notion at playback time. Cover images, lyrics/transcript files and the diary snapshot
+are checked in under `apps/web/public/notion-diary/` and `data/notion-diary.json`.
 
 ## GitHub Actions
 
 | Workflow                | When                        | Does                                                       |
 | ----------------------- | --------------------------- | ---------------------------------------------------------- |
 | `deploy-cloudflare.yml` | push to `main`, manual      | installs, builds the site and runs `wrangler deploy`       |
-| `sync-notion-diary.yml` | daily 03:00 Asia/Shanghai   | syncs Douban, WeRead and music, commits changes, redeploys |
+| `sync-notion-douban.yml` | daily 03:00 Asia/Shanghai  | syncs Douban, commits changes, redeploys                  |
+| `sync-notion-weread.yml` | daily 03:00 Asia/Shanghai  | syncs WeRead, commits changes, redeploys                  |
+| `sync-notion-music.yml` | daily 03:00 Asia/Shanghai   | syncs Music, commits changes, redeploys                   |
+| `sync-notion-podcast.yml` | daily 03:00 Asia/Shanghai | syncs Podcast, commits changes, redeploys                 |
 | `verify.yml`            | push to `main`, PRs, manual | verifies the Astro build from the checked-in data          |
 
 GitHub repository configuration:
 
 - Variables: `CLOUDFLARE_ACCOUNT_ID`
 - Secrets: `CLOUDFLARE_API_TOKEN`, `NOTION_TOKEN_DOUBAN`, `NOTION_TOKEN_MUSIC`,
-  `NOTION_TOKEN_WEREAD`
+  `NOTION_TOKEN_WEREAD`, `NOTION_TOKEN_PODCAST`
 
 `CLOUDFLARE_API_TOKEN` is a long-lived API Token with Workers Scripts Edit and Account
 Settings Read permissions. It is passed directly to `wrangler deploy` by the workflow.
@@ -48,4 +52,5 @@ To sync one source locally:
 pnpm notion:sync -- --services=douban
 pnpm notion:sync -- --services=weread
 pnpm notion:sync -- --services=music
+pnpm notion:sync -- --services=podcast
 ```

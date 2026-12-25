@@ -1,0 +1,74 @@
+name: Sync Notion source
+
+on:
+  workflow_call:
+    inputs:
+      source:
+        description: 'Notion source ID from config/notion-sources.json'
+        required: true
+        type: string
+    secrets:
+      NOTION_TOKEN_MAIN:
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync Notion source
+        env:
+          NOTION_SYNC_SERVICES: ${{ inputs.source }}
+          NOTION_TOKEN_MAIN: ${{ secrets.NOTION_TOKEN_MAIN }}
+          NOTION_FULL_SYNC: 'true'
+          NOTION_PAGE_CONCURRENCY: '16'
+          NOTION_ASSET_CONCURRENCY: '24'
+          NOTION_RESOLVE_CONCURRENCY: '32'
+          NOTION_RELATION_CONCURRENCY: '4'
+          NOTION_RELATION_INTERVAL_MS: '150'
+          NOTION_MUSIC_LIMIT: '0'
+        run: pnpm notion:sync
+
+      - name: Commit synchronized diary data
+        id: commit
+        env:
+          NOTION_SYNC_SOURCE: ${{ inputs.source }}
+        run: bash scripts/commit-notion-sync.sh "$NOTION_SYNC_SOURCE"
+
+      - name: Deploy updated diary
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh workflow run deploy-cloudflare.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+              exit 0
+            fi
+            echo "Deploy dispatch attempt ${attempt} failed; retrying."
+            sleep $((attempt * 2))
+          done
+          exit 1

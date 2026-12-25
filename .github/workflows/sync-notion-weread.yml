@@ -1,0 +1,22 @@
+name: Sync Notion WeRead
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: notion-diary-sync-weread
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    uses: ./.github/workflows/sync-notion-source.yml
+    with:
+      source: weread
+    secrets:
+      NOTION_TOKEN_MAIN: ${{ secrets.NOTION_TOKEN_WEREAD }}

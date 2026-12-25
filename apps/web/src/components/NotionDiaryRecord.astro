@@ -1,5 +1,6 @@
 ---
 import { type NotionDiaryEntry } from '@/data/notion-diary'
+import NavIcon from '@/components/NavIcon.astro'
 import { getMomentPath } from '@/moments'
 
 interface Props {
@@ -9,11 +10,15 @@ interface Props {
 
 const { entry, variant = 'feed' } = Astro.props
 const track = entry.audio?.tracks?.[0]
-const isPlayableMusic = (entry.source === 'music' || entry.type === 'music') && Boolean(track?.url)
-const usePlaylistTrigger = isPlayableMusic
-const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableMusic
+const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
+const isPlayableAudio =
+  (entry.source === 'music' || entry.type === 'music' || isPodcast) && Boolean(track?.url)
+const usePlaylistTrigger = isPlayableAudio
+const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableAudio
 const isReadingCard = entry.type === 'reading' && Boolean(entry.card)
 const isMediaCard = isDoubanMedia || isReadingCard
+const audioPageHref = isPodcast ? '/media/podcast/' : '/media/music/'
+const audioPageLabel = isPodcast ? '播客' : '音乐'
 const sourceLabels = {
   toggl: 'Toggl',
   keep: 'Keep',
@@ -76,7 +81,8 @@ const mediaHref = mediaCard?.url || entry.url
   'notion-diary-entry',
   {
     'moment-entry': variant === 'map',
-    'notion-diary-entry--music': isPlayableMusic,
+    'notion-diary-entry--music': isPlayableAudio,
+    'notion-diary-entry--podcast': isPodcast,
     'notion-diary-entry--map': variant === 'map',
   },
 ]}>
@@ -88,20 +94,20 @@ const mediaHref = mediaCard?.url || entry.url
               <time datetime={entry.date}>{formatMapDate(entry.date)}</time>
             </a>
             <time datetime={entry.timestamp}>{formatMapTime(entry.timestamp, entry.date)}</time>
-            {!isPlayableMusic && <span class="notion-diary-entry__source">{label}</span>}
+            {!isPlayableAudio && <span class="notion-diary-entry__source">{label}</span>}
           </header>
         )
-      : !isPlayableMusic && !isMediaCard && entry.card?.cover && (
+      : !isPlayableAudio && !isMediaCard && entry.card?.cover && (
           <img class="notion-diary-entry__cover" src={entry.card.cover} alt="" loading="lazy" decoding="async" />
         )
   }
   <div class="notion-diary-entry__body">
-    {variant === 'feed' && isPlayableMusic && (
+    {variant === 'feed' && isPlayableAudio && (
       <div class="notion-diary-entry__meta notion-diary-entry__meta--music">
         <time datetime={entry.date}>{entry.date}</time>
       </div>
     )}
-    {variant === 'feed' && !isPlayableMusic && (
+    {variant === 'feed' && !isPlayableAudio && (
       <div class="notion-diary-entry__meta">
         <time datetime={entry.date}>{entry.date}</time>
         <span>{label}</span>
@@ -138,7 +144,7 @@ const mediaHref = mediaCard?.url || entry.url
           </div>
         </a>
       </div>
-    ) : !isPlayableMusic && (
+    ) : !isPlayableAudio && (
       <>
         <h3>
           {entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.title}</a> : entry.title}
@@ -147,7 +153,7 @@ const mediaHref = mediaCard?.url || entry.url
         {entry.tags.length > 0 && <div class="notion-diary-entry__tags">{entry.tags.map((tag) => <span>{tag}</span>)}</div>}
       </>
     )}
-    {isPlayableMusic && track?.url && (
+    {isPlayableAudio && track?.url && (
       <>
         {usePlaylistTrigger ? (
           <button
@@ -177,9 +183,9 @@ const mediaHref = mediaCard?.url || entry.url
             </audio>
           </div>
         )}
-        <a class="moment-entry__trip notion-diary-entry__music-link" href="/media/music/" aria-label="打开音乐页面">
-          <span class="i-lucide-music-2" aria-hidden="true" />
-          音乐
+        <a class="moment-entry__trip notion-diary-entry__music-link" href={audioPageHref} aria-label={`打开${audioPageLabel}页面`}>
+          <NavIcon name={isPodcast ? 'podcast' : 'music'} />
+          {audioPageLabel}
         </a>
       </>
     )}
@@ -505,6 +511,11 @@ const mediaHref = mediaCard?.url || entry.url
     flex-shrink: 0;
     font-size: .875rem;
     line-height: 1.25rem;
+  }
+  .notion-diary-entry__music-link :global(.sb-nav-icon) {
+    flex-shrink: 0;
+    width: .875rem;
+    height: .875rem;
   }
   .notion-diary-entry__music-trigger {
     display: flex;

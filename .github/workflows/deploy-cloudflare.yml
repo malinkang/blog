@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -44,11 +45,35 @@ jobs:
       - name: Validate Cloudflare credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Set CLOUDFLARE_API_TOKEN in repository secrets."
             exit 1
           fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set CLOUDFLARE_ACCOUNT_ID in repository variables."
+            exit 1
+          fi
+
+      - name: Sync Worker Notion secrets
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          NOTION_TOKEN_MUSIC: ${{ secrets.NOTION_TOKEN_MUSIC }}
+          NOTION_TOKEN_PODCAST: ${{ secrets.NOTION_TOKEN_PODCAST }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare credentials are incomplete."
+            exit 1
+          fi
+          if [ -z "$NOTION_TOKEN_MUSIC" ] || [ -z "$NOTION_TOKEN_PODCAST" ]; then
+            echo "::error::Set NOTION_TOKEN_MUSIC and NOTION_TOKEN_PODCAST in repository secrets."
+            exit 1
+          fi
+          printf '%s' "$NOTION_TOKEN_MUSIC" | pnpm exec wrangler secret put NOTION_TOKEN_MUSIC
+          printf '%s' "$NOTION_TOKEN_PODCAST" | pnpm exec wrangler secret put NOTION_TOKEN_PODCAST
 
       - name: Deploy Worker
         working-directory: apps/web

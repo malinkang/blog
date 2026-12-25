@@ -57,6 +57,27 @@
           "type": "music"
         }
       ]
+    },
+    {
+      "id": "podcast",
+      "enabled": true,
+      "category": "播客",
+      "relatedDatabases": [
+        {
+          "id": "podcast",
+          "databaseId": "56086019-c92c-826e-be6d-0177c1514371",
+          "dataSourceId": "f3186019-c92c-82a1-926e-8702084a0bc3"
+        }
+      ],
+      "databases": [
+        {
+          "id": "episode",
+          "databaseId": "ca286019-c92c-8297-9c74-0199aba0dc32",
+          "dataSourceId": "9f486019-c92c-8269-afa1-8739ee243eb4",
+          "type": "podcast",
+          "category": "播客"
+        }
+      ]
     }
   ]
 }

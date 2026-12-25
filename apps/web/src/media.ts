@@ -5,6 +5,7 @@ export const mediaCategories = [
   { label: '电影', value: 'movie' },
   { label: '音乐', value: 'music' },
   { label: '读书', value: 'reading' },
+  { label: '播客', value: 'podcast' },
 ] as const
 
 export type MediaCategory = (typeof mediaCategories)[number]['value']
@@ -16,8 +17,12 @@ export function getMediaCategoryPath(category: MediaCategory) {
   return category === DEFAULT_MEDIA_CATEGORY ? '/media/' : `/media/${category}/`
 }
 
-/** Maps a synchronized Notion entry to one of the three media page categories. */
+/** Maps a synchronized Notion entry to one of the media page categories. */
 export function getNotionMediaCategory(entry: NotionDiaryEntry): MediaCategory | undefined {
+  if (entry.source === 'podcast' || entry.type === 'podcast' || entry.card?.category === '播客') {
+    return 'podcast'
+  }
+
   if (entry.source === 'music' || entry.type === 'music' || entry.card?.category === '音乐') {
     return 'music'
   }

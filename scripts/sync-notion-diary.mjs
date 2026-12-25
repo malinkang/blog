@@ -16,13 +16,13 @@ const config = JSON.parse(await readFile(configPath, 'utf8'))
 const notionApi = 'https://api.notion.com'
 const notionPageSize = 100
 const maxAssetBytes = 20 * 1024 * 1024
-const assetConcurrency = positiveInteger(process.env.NOTION_ASSET_CONCURRENCY, 6)
-const relationConcurrency = positiveInteger(process.env.NOTION_RELATION_CONCURRENCY, 3)
-const pageConcurrency = positiveInteger(process.env.NOTION_PAGE_CONCURRENCY, 8)
-const resolveConcurrency = positiveInteger(process.env.NOTION_RESOLVE_CONCURRENCY, 16)
+const assetConcurrency = positiveInteger(process.env.NOTION_ASSET_CONCURRENCY, 24)
+const relationConcurrency = positiveInteger(process.env.NOTION_RELATION_CONCURRENCY, 4)
+const pageConcurrency = positiveInteger(process.env.NOTION_PAGE_CONCURRENCY, 16)
+const resolveConcurrency = positiveInteger(process.env.NOTION_RESOLVE_CONCURRENCY, 32)
 const assetTimeoutMs = positiveInteger(process.env.NOTION_ASSET_TIMEOUT_MS, 25_000)
 const assetRetries = positiveInteger(process.env.NOTION_ASSET_RETRIES, 2)
-const relationIntervalMs = positiveInteger(process.env.NOTION_RELATION_INTERVAL_MS, 350)
+const relationIntervalMs = positiveInteger(process.env.NOTION_RELATION_INTERVAL_MS, 150)
 
 const args = process.argv.slice(2)
 const servicesArgument = args
@@ -50,6 +50,12 @@ const entryLimit = Number.parseInt(limitArgument ?? process.env.NOTION_SYNC_LIMI
 const isSelected = (service) => selectedServices.size === 0 || selectedServices.has(service.id)
 const isDatabaseSelected = (database) =>
   selectedDatabases.size === 0 || selectedDatabases.has(database.id)
+if (process.env.NOTION_FULL_SYNC === 'false') {
+  console.warn('[notion] 当前同步脚本仅支持全量同步，忽略 NOTION_FULL_SYNC=false。')
+}
+console.log(
+  `[notion] 同步模式：全量${selectedServices.size ? `（${[...selectedServices].join(',')}）` : ''}`,
+)
 
 const propertyAliases = {
   title: [
@@ -63,6 +69,7 @@ const propertyAliases = {
     '歌曲',
     '项目',
     '任务',
+    '播客',
     'title',
     'name',
   ],
@@ -118,8 +125,10 @@ const propertyAliases = {
   ],
   cover: ['封面', '海报', '图片', '相册', 'cover', 'poster', 'image'],
   audio: ['音频', '音频文件', 'audio', 'audio file'],
-  lyrics: ['歌词', '逐字稿', 'lrc', 'lyrics'],
+  lyrics: ['歌词', 'lrc', 'lyrics'],
+  transcript: ['逐字稿', 'transcript', 'lrc', 'lyrics'],
   artist: ['歌手', '艺术家', 'artist', 'author'],
+  podcast: ['Podcast', '所属播客'],
   artistAppleUrl: [
     '苹果链接',
     '苹果音乐链接',
@@ -376,10 +385,14 @@ function relationRecord(page) {
   if (!name) return undefined
   const appleUrl = firstUrl(properties, propertyAliases.artistAppleUrl)
   const neteaseUrl = firstUrl(properties, propertyAliases.artistNeteaseUrl)
+  const url = firstUrl(properties, propertyAliases.url)
+  const doubanUrl = firstUrl(properties, propertyAliases.doubanUrl)
   return {
     name,
     ...(appleUrl ? { appleUrl } : {}),
     ...(neteaseUrl ? { neteaseUrl } : {}),
+    ...(url ? { url } : {}),
+    ...(doubanUrl ? { doubanUrl } : {}),
   }
 }
 
@@ -453,6 +466,20 @@ function isMetingUrl(url) {
   return /meting-api\.malinkang\.com\/api\?/.test(String(url ?? ''))
 }
 
+function stableAudioUrl(url) {
+  const value = String(url ?? '').trim()
+  if (!value) return undefined
+  try {
+    const parsed = new URL(value)
+    if (parsed.hostname === 'prod-files-secure.s3.us-west-2.amazonaws.com') {
+      return `${parsed.origin}${parsed.pathname}`
+    }
+  } catch {
+    // Keep non-URL values unchanged; Notion may return a relative or malformed value.
+  }
+  return value
+}
+
 function hasMusicAssets(page) {
   const properties = page.properties ?? {}
   return (
@@ -522,9 +549,15 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
     firstValue(properties, propertyAliases.endDate)
   const end = endValue ? dateParts(endValue, timezone).timestamp : undefined
   const category = database.category ?? source.category
+  const isPodcast = source.id === 'podcast'
   const propertyTags = valuesForAliases(properties, propertyAliases.tags)
   const mediaTypeValues = valuesForAliases(properties, propertyAliases.mediaType)
-  const summary = String(firstValue(properties, propertyAliases.summary) ?? '').trim()
+  const rawSummary = String(firstValue(properties, propertyAliases.summary) ?? '').trim()
+  const summaryCharacters = Array.from(rawSummary)
+  const summary =
+    isPodcast && summaryCharacters.length > 600
+      ? `${summaryCharacters.slice(0, 600).join('').trimEnd()}…`
+      : rawSummary
   const propertyUrl = firstUrl(properties, propertyAliases.url)
   const doubanUrl =
     firstUrl(properties, propertyAliases.doubanUrl) ??
@@ -538,11 +571,19 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
       ? (wereadUrl ?? doubanUrl ?? notionUrl)
       : source.id === 'douban'
         ? (doubanUrl ?? propertyUrl ?? notionUrl)
-        : (propertyUrl ?? notionUrl)
-  const coverUrl = pageCover(page, properties)
+        : isPodcast
+          ? (propertyUrl ?? doubanUrl ?? notionUrl)
+          : (propertyUrl ?? notionUrl)
+  const coverUrl = isPodcast ? undefined : pageCover(page, properties)
   const cover = coverUrl ? cachedCover(coverUrl, source.id, page.id) : undefined
-  const audioUrl = String(firstValue(properties, propertyAliases.audio) ?? '').trim() || undefined
-  const lyricsUrl = String(firstValue(properties, propertyAliases.lyrics) ?? '').trim() || undefined
+  const audioUrl = stableAudioUrl(firstValue(properties, propertyAliases.audio))
+  const lyricsUrl =
+    String(
+      firstValue(
+        properties,
+        isPodcast ? propertyAliases.transcript : propertyAliases.lyrics,
+      ) ?? '',
+    ).trim() || undefined
   const artistProperty = findProperty(properties, propertyAliases.artist)
   const artistValues = propertyValues(artistProperty)
   const artists =
@@ -550,6 +591,15 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
       ? await relationRecords(token, artistProperty)
       : artistValues.map((name) => ({ name: String(name).trim() })).filter(({ name }) => name)
   const artist = artists.map(({ name }) => name).join('、')
+  const podcastProperty = findProperty(properties, propertyAliases.podcast)
+  const podcastRecords =
+    isPodcast && podcastProperty?.type === 'relation'
+      ? await relationRecords(token, podcastProperty)
+      : []
+  const podcastRecord = podcastRecords[0]
+  const podcastName = podcastRecord?.name
+  const podcastUrl = isPodcast ? (firstUrl(properties, ['链接', 'url', 'link']) ?? podcastRecord?.url) : undefined
+  const audioArtist = isPodcast ? (podcastName || '播客') : (artist || '未知歌手')
   const latitude = propertyNumber(findProperty(properties, propertyAliases.latitude))
   const longitude = propertyNumber(findProperty(properties, propertyAliases.longitude))
   const gpxUrl = String(firstValue(properties, propertyAliases.gpx) ?? '').trim() || undefined
@@ -572,13 +622,18 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
       : propertyTags
   const tags = [...new Set([primaryCategory, ...secondaryTags].filter(Boolean))]
   const card =
-    isDoubanMedia || isDoubanReading || cover
+    isDoubanMedia || isDoubanReading || isPodcast || cover
       ? {
           title,
+          ...(isPodcast && podcastName ? { subtitle: podcastName } : {}),
           ...(summary ? { description: summary } : {}),
           ...(cover ? { cover } : {}),
           ...(status ? { status } : {}),
-          ...(isDoubanMedia ? { category: mediaCategory } : category ? { category } : {}),
+          ...(isDoubanMedia
+            ? { category: mediaCategory }
+            : category
+              ? { category }
+              : {}),
           ...(rating !== undefined ? { rating } : {}),
           ...(year || country ? { extra: [year, country].filter(Boolean).join(' · ') } : {}),
           ...(sourceUrl ? { url: sourceUrl } : {}),
@@ -603,16 +658,20 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
     ...(summary ? { summary } : {}),
     tags,
     ...(sourceUrl ? { url: sourceUrl } : {}),
-    ...(doubanUrl || wereadUrl || notionUrl
+    ...(doubanUrl || wereadUrl || notionUrl || podcastUrl
       ? {
           links: {
             ...(doubanUrl ? { douban: doubanUrl } : {}),
             ...(wereadUrl ? { weread: wereadUrl } : {}),
+            ...(podcastUrl ? { podcast: podcastUrl } : {}),
             ...(notionUrl ? { notion: notionUrl } : {}),
           },
         }
       : {}),
     ...(Object.keys(metrics).length > 0 ? { metrics } : {}),
+    ...(isPodcast && typeof metrics['时长'] === 'number'
+      ? { durationSeconds: metrics['时长'] }
+      : {}),
     ...(latitude !== undefined && longitude !== undefined
       ? { location: { lat: latitude, lng: longitude, ...(gpxUrl ? { gpxUrl } : {}) } }
       : gpxUrl
@@ -626,7 +685,7 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
             tracks: [
               {
                 name: title,
-                artist: artist || '未知歌手',
+                artist: audioArtist,
                 url: audioUrl,
                 ...(artists.length ? { artists } : {}),
                 ...(lyricsUrl ? { lrc: lyricsUrl } : {}),
@@ -644,24 +703,51 @@ async function queryDatabase(token, database, limit = 0) {
     const pages = []
     let cursor
     do {
-      const response = await fetch(`${notionApi}${path}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Notion-Version': version,
-        },
-        body: JSON.stringify({
-          page_size: limit > 0 ? Math.min(notionPageSize, limit - pages.length) : notionPageSize,
-          ...(cursor ? { start_cursor: cursor } : {}),
-        }),
-        signal: AbortSignal.timeout(60_000),
-      })
-      if (!response.ok) {
-        const error = new Error(`Notion API ${response.status}: ${await response.text()}`)
-        error.status = response.status
-        throw error
+      let response
+      let lastError
+      for (let attempt = 1; attempt <= 6; attempt += 1) {
+        try {
+          response = await fetch(`${notionApi}${path}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'Notion-Version': version,
+            },
+            body: JSON.stringify({
+              page_size:
+                limit > 0 ? Math.min(notionPageSize, limit - pages.length) : notionPageSize,
+              ...(cursor ? { start_cursor: cursor } : {}),
+            }),
+            signal: AbortSignal.timeout(60_000),
+          })
+          if (response.ok) break
+          const status = response.status
+          const message = await response.text()
+          const retryable = status === 429 || status >= 500
+          if (!retryable) {
+            const error = new Error(`Notion API ${status}: ${message}`)
+            error.status = status
+            throw error
+          }
+          const retryAfterSeconds = Number(response.headers.get('retry-after'))
+          lastError = new Error(`Notion API ${status}: ${message}`)
+          lastError.status = status
+          if (attempt < 6) {
+            await sleep(
+              Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+                ? retryAfterSeconds * 1_000
+                : attempt * 1_000,
+            )
+          }
+        } catch (error) {
+          if (error.status && error.status !== 429 && error.status < 500) throw error
+          lastError = error
+          if (attempt === 6) throw error
+          await sleep(attempt * 1_000)
+        }
       }
+      if (!response?.ok) throw lastError ?? new Error('Notion API request failed')
       const payload = await response.json()
       pages.push(...(payload.results ?? []))
       if (limit > 0 && pages.length >= limit) return pages.slice(0, limit)
@@ -724,18 +810,22 @@ function dedupeDoubanPages(pages, source, database) {
 }
 
 async function preloadRelatedRecords(token, source) {
-  let loaded = 0
-  for (const database of source.relatedDatabases ?? []) {
-    const pages = await queryDatabase(token, database)
-    for (const page of pages) {
-      const record = relationRecord(page)
-      if (record && !relationRecordPromises.has(page.id)) {
-        relationRecordPromises.set(page.id, Promise.resolve(record))
+  const relatedDatabases = source.relatedDatabases ?? []
+  const loadedCounts = await mapWithConcurrency(
+    relatedDatabases,
+    relatedDatabases.length,
+    async (database) => {
+      const pages = await queryDatabase(token, database)
+      for (const page of pages) {
+        const record = relationRecord(page)
+        if (record && !relationRecordPromises.has(page.id)) {
+          relationRecordPromises.set(page.id, Promise.resolve(record))
+        }
       }
-    }
-    loaded += pages.length
-  }
-  return loaded
+      return pages.length
+    },
+  )
+  return loadedCounts.reduce((total, count) => total + count, 0)
 }
 
 async function cachedAsset(url, sourceId, options = {}) {
@@ -775,6 +865,7 @@ async function cachedAsset(url, sourceId, options = {}) {
   const notionImageUrl =
     pageId &&
     label === '封面' &&
+    sourceId !== 'podcast' &&
     url.startsWith('https://prod-files-secure.s3.us-west-2.amazonaws.com/')
       ? `https://www.notion.com/image/${encodeURIComponent(url)}?table=block&id=${encodeURIComponent(pageId)}&cache=v2&width=400`
       : undefined
@@ -997,7 +1088,7 @@ const successfulSources = []
 const successfulSourceIds = new Set()
 const failures = []
 const coverPromises = new Map()
-const musicLyricsPromises = new Map()
+const textAssetPromises = new Map()
 const cachedCover = (url, sourceId, pageId) => {
   const key = `${sourceId}:${url}`
   if (!coverPromises.has(key)) {
@@ -1011,47 +1102,59 @@ const cachedCover = (url, sourceId, pageId) => {
   }
   return coverPromises.get(key)
 }
-const cachedMusicLyrics = (url) => {
-  const key = `lyrics:${url}`
-  if (!musicLyricsPromises.has(key)) {
-    musicLyricsPromises.set(
+const cachedTextAsset = (url, sourceId, directory, label) => {
+  const key = `${sourceId}:${url}`
+  if (!textAssetPromises.has(key)) {
+    textAssetPromises.set(
       key,
-      cachedAsset(url, 'music-lyrics', {
-        directory: 'apps/web/public/notion-diary/music-lyrics',
+      cachedAsset(url, sourceId, {
+        directory,
         fallbackExtension: '.lrc',
         extension: '.lrc',
-        label: '歌词',
+        label,
       }).catch((error) => {
-        console.warn(`[notion] 音乐歌词缓存失败：${error.message}`)
+        console.warn(`[notion] ${label}缓存失败：${error.message}`)
         return url
       }),
     )
   }
-  return musicLyricsPromises.get(key)
+  return textAssetPromises.get(key)
 }
+const cachedMusicLyrics = (url) =>
+  cachedTextAsset(url, 'music-lyrics', 'apps/web/public/notion-diary/music-lyrics', '歌词')
+const cachedPodcastTranscript = (url) =>
+  cachedTextAsset(
+    url,
+    'podcast-transcripts',
+    'apps/web/public/notion-diary/podcast-transcripts',
+    '逐字稿',
+  )
 for (const source of config.sources) {
   if (!source.enabled || !isSelected(source)) continue
   const token = tokenFor(source.id)
   if (!token) {
     console.warn(`[notion] 跳过 ${source.id}：未配置 Token。`)
+    failures.push(source.id)
     continue
-  }
-  if (source.relatedDatabases?.length) {
-    try {
-      await preloadRelatedRecords(token, source)
-    } catch (error) {
-      console.warn(`[notion] ${source.id} 关联标题预加载失败，回退逐条读取：${error.message}`)
-    }
   }
   let sourceCount = 0
   try {
-    const sourceEntries = []
-    for (const database of source.databases) {
-      if (!isDatabaseSelected(database)) continue
-      if (source.id === 'music' && database.id !== 'music') continue
-      const remaining = entryLimit > 0 ? Math.max(entryLimit - sourceCount, 0) : 0
-      if (entryLimit > 0 && remaining === 0) break
+    const selectedDatabases = source.databases.filter(
+      (database) =>
+        isDatabaseSelected(database) && !(source.id === 'music' && database.id !== 'music'),
+    )
+    const relatedPreloadPromise =
+      source.relatedDatabases?.length && selectedDatabases.length > 0
+        ? preloadRelatedRecords(token, source).catch((error) => {
+            console.warn(
+              `[notion] ${source.id} 关联标题预加载失败，回退逐条读取：${error.message}`,
+            )
+            return 0
+          })
+        : Promise.resolve(0)
+    const loadDatabase = async (database, remaining) => {
       const fetchedPages = await queryDatabase(token, database, remaining)
+      await relatedPreloadPromise
       const pages =
         source.id === 'douban' ? dedupeDoubanPages(fetchedPages, source, database) : fetchedPages
       if (pages.length !== fetchedPages.length) {
@@ -1073,19 +1176,42 @@ for (const source of config.sources) {
           token,
         )
         const rawTrack = rawEntry.audio?.tracks?.[0]
+        const lyricsUrl = rawTrack?.lrc
+        let lyricsPromise
+        if (source.id === 'music' && lyricsUrl && !isMetingUrl(lyricsUrl)) {
+          lyricsPromise = cachedMusicLyrics(lyricsUrl)
+        } else if (source.id === 'podcast' && lyricsUrl) {
+          lyricsPromise = cachedPodcastTranscript(lyricsUrl)
+        }
         return {
           ...rawEntry,
-          __coverPromise: pageCover(page, page.properties ?? {})
+          __coverPromise: source.id !== 'podcast' && pageCover(page, page.properties ?? {})
             ? cachedCover(pageCover(page, page.properties ?? {}), source.id, page.id)
             : undefined,
-          __lyricsPromise:
-            source.id === 'music' && rawTrack?.lrc && !isMetingUrl(rawTrack.lrc)
-              ? cachedMusicLyrics(rawTrack.lrc)
-              : undefined,
+          __lyricsPromise: lyricsPromise,
         }
       })
-      sourceEntries.push(...pageEntries.filter(Boolean))
-      sourceCount = sourceEntries.length
+      return pageEntries.filter(Boolean)
+    }
+
+    let sourceEntries = []
+    if (entryLimit > 0) {
+      for (const database of selectedDatabases) {
+        const remaining = Math.max(entryLimit - sourceEntries.length, 0)
+        if (remaining === 0) break
+        sourceEntries.push(...(await loadDatabase(database, remaining)))
+      }
+    } else if (selectedDatabases.length > 0) {
+      const databaseEntries = await mapWithConcurrency(
+        selectedDatabases,
+        selectedDatabases.length,
+        (database) => loadDatabase(database, 0),
+      )
+      sourceEntries = databaseEntries.flat()
+    }
+    sourceCount = sourceEntries.length
+    if (sourceCount === 0 && existingEntries.some((entry) => entry.source === source.id)) {
+      throw new Error('Notion 返回 0 条记录，已保留现有数据')
     }
     entries.push(...sourceEntries)
     successfulSources.push(`${source.id}:${sourceCount}`)
@@ -1162,4 +1288,7 @@ console.log(
   `[notion] ${changed ? '写入' : '未改变'} ${config.output}：${finalEntries.length} 条记录。`,
 )
 console.log(`[notion] 成功源：${successfulSources.join(', ') || '无'}。`)
-if (failures.length > 0) console.warn(`[notion] 失败源：${failures.join(', ')}。`)
+if (failures.length > 0) {
+  console.warn(`[notion] 失败源：${failures.join(', ')}。`)
+  process.exitCode = 1
+}

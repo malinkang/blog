@@ -22,6 +22,7 @@ export type NotionDiaryEntry = {
   links?: {
     douban?: string
     weread?: string
+    podcast?: string
     notion?: string
   }
   metrics?: Record<string, string | number>

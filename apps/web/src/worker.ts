@@ -7,6 +7,7 @@ interface AssetsFetcher {
 interface Env {
   ASSETS: AssetsFetcher
   NOTION_TOKEN_MUSIC?: string
+  NOTION_TOKEN_PODCAST?: string
   NOTION_DATA_SOURCE_MUSIC?: string
 }
 
@@ -47,7 +48,8 @@ const aliases = {
   title: ['标题', '名称', '歌名', '歌曲', 'title', 'name'],
   artist: ['歌手', '艺术家', 'artist', 'author'],
   audio: ['音频', '音频文件', 'audio', 'audio file'],
-  lyrics: ['歌词', '逐字稿', 'lrc', 'lyrics'],
+  lyrics: ['歌词', 'lrc', 'lyrics'],
+  transcript: ['逐字稿', 'transcript', 'lrc', 'lyrics'],
   cover: ['封面', '海报', '图片', '相册', 'cover', 'poster', 'image'],
 }
 
@@ -84,7 +86,10 @@ function fileUrl(file?: NotionFile) {
 }
 
 function firstFileUrl(property?: NotionProperty) {
-  return fileUrl(property?.files?.[0]) || textFromProperty(property).match(/^https?:\/\//i)?.[0] || ''
+  const file = fileUrl(property?.files?.[0])
+  if (file) return file
+  const text = textFromProperty(property)
+  return text.match(/https?:\/\/\S+/i)?.[0] || ''
 }
 
 function firstTitle(properties: Record<string, NotionProperty>) {
@@ -112,14 +117,14 @@ async function fetchPage(token: string, pageId: string) {
   return (await response.json()) as NotionPage
 }
 
-async function readMusicTrack(token: string, pageId: string) {
+async function readMediaTrack(token: string, pageId: string, source: 'music' | 'podcast') {
   const page = await fetchPage(token, pageId)
   if (!page) return undefined
   const properties = page.properties ?? {}
   const audio = firstFileUrl(findProperty(properties, aliases.audio))
-  const lyrics = firstFileUrl(findProperty(properties, aliases.lyrics))
-  if (!audio || !lyrics) return undefined
-  const title = textFromProperty(findProperty(properties, aliases.title)) || firstTitle(properties) || '未命名歌曲'
+  const lyrics = firstFileUrl(findProperty(properties, source === 'podcast' ? aliases.transcript : aliases.lyrics))
+  if (!audio) return undefined
+  const title = textFromProperty(findProperty(properties, aliases.title)) || firstTitle(properties) || '未命名音频'
   const playbackUrl = notionPlaybackUrl(audio, page.id)
   return {
     id: page.id,
@@ -127,7 +132,7 @@ async function readMusicTrack(token: string, pageId: string) {
     url: playbackUrl,
     fallbackUrl: playbackUrl === audio ? undefined : audio,
     cover: pageCover(page, properties) || undefined,
-    lrc: lyrics,
+    lrc: lyrics || '',
     notionUrl: page.url ?? `https://www.notion.so/${page.id.replaceAll('-', '')}`,
   }
 }
@@ -143,30 +148,42 @@ function withCors(response: Response, request: Request, cacheControl = 'no-store
   return new Response(response.body, { status: response.status, headers })
 }
 
-async function handleNotionMusic(request: Request, env: Env) {
+async function handleNotionMedia(request: Request, env: Env, defaultSource: 'music' | 'podcast') {
   if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), request)
   if (request.method !== 'GET') return withCors(Response.json({ error: 'Method not allowed' }, { status: 405 }), request)
-  if (!env.NOTION_TOKEN_MUSIC) return withCors(Response.json({ error: 'Music source is not configured' }, { status: 503 }), request)
 
-  const pageId = new URL(request.url).pathname.split('/').filter(Boolean).at(-1) ?? ''
+  const url = new URL(request.url)
+  const requestedSource = url.searchParams.get('source')
+  const source =
+    requestedSource === 'podcast' || requestedSource === 'music' ? requestedSource : defaultSource
+  const token = source === 'podcast' ? env.NOTION_TOKEN_PODCAST : env.NOTION_TOKEN_MUSIC
+  if (!token) {
+    return withCors(
+      Response.json({ error: `${source === 'podcast' ? 'Podcast' : 'Music'} source is not configured` }, { status: 503 }),
+      request,
+    )
+  }
+
+  const pageId = url.pathname.split('/').filter(Boolean).at(-1) ?? ''
   if (!/^[a-f\d]{32}$|^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(pageId)) {
     return withCors(Response.json({ error: 'Invalid Notion page ID' }, { status: 400 }), request)
   }
 
   try {
-    const track = await readMusicTrack(env.NOTION_TOKEN_MUSIC, pageId)
-    if (!track) return withCors(Response.json({ error: 'Music page has no audio and lyrics' }, { status: 404 }), request)
+    const track = await readMediaTrack(token, pageId, source)
+    if (!track) return withCors(Response.json({ error: `Notion ${source} page has no audio` }, { status: 404 }), request)
     return withCors(Response.json(track), request, 'private, max-age=1800')
   } catch (error) {
-    console.error('[notion-music]', error)
-    return withCors(Response.json({ error: 'Unable to read Notion music page' }, { status: 502 }), request)
+    console.error(`[notion-${source}]`, error)
+    return withCors(Response.json({ error: `Unable to read Notion ${source} page` }, { status: 502 }), request)
   }
 }
 
 export default {
   async fetch(request: Request, env: Env) {
     const pathname = new URL(request.url).pathname
-    if (pathname.startsWith('/api/notion/music/')) return handleNotionMusic(request, env)
+    if (pathname.startsWith('/api/notion/media/')) return handleNotionMedia(request, env, 'music')
+    if (pathname.startsWith('/api/notion/music/')) return handleNotionMedia(request, env, 'music')
     return env.ASSETS.fetch(request)
   },
 }

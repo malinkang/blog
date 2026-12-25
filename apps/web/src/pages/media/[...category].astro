@@ -20,6 +20,7 @@ type CategorizedEntry = {
 
 const { category: currentCategory } = Astro.props as { category: MediaCategory }
 const currentMediaLabel = mediaCategories.find(category => category.value === currentCategory)?.label ?? MEDIA_TEXT.heading
+const isPodcastCategory = currentCategory === 'podcast'
 const categorizedEntries: CategorizedEntry[] = readNotionDiary().flatMap((entry) => {
   const category = getNotionMediaCategory(entry)
   return category ? [{ entry, category }] : []
@@ -31,7 +32,7 @@ const entries = categorizedEntries
     return dateOrder || second.entry.timestamp.localeCompare(first.entry.timestamp)
   })
 const pageDescription = `${MEDIA_TEXT.description} 这里按日期展示从 Notion 同步的记录。`
-const statusOrder = ['想看', '看过', '在看']
+const statusOrder = isPodcastCategory ? ['在听', '听过', '未听'] : ['想看', '看过', '在看']
 const statuses = [...new Set(entries.map(({ entry }) => entry.card?.status?.trim()).filter((status): status is string => Boolean(status)))]
 const statusFilters = [
   ...statusOrder.filter(status => statuses.includes(status)),
@@ -66,11 +67,40 @@ function notionHref(entry: NotionDiaryEntry) {
 }
 
 function entryTitleHref(entry: NotionDiaryEntry) {
-  return currentCategory === 'reading' ? notionHref(entry) || entryHref(entry) : entryHref(entry)
+  return currentCategory === 'reading' || currentCategory === 'podcast'
+    ? notionHref(entry) || entryHref(entry)
+    : entryHref(entry)
 }
 
 function entryDescription(entry: NotionDiaryEntry) {
-  return entry.card?.description || entry.summary
+  const description = entry.card?.description || entry.summary || ''
+  const characters = Array.from(description)
+  return characters.length > 240
+    ? `${characters.slice(0, 240).join('').trimEnd()}…`
+    : description
+}
+
+function podcastHref(entry: NotionDiaryEntry) {
+  return entry.links?.podcast || [entry.card?.url, entry.url].find(url => /xiaoyuzhoufm\.com\//.test(url ?? ''))
+}
+
+function podcastHasAudio(entry: NotionDiaryEntry) {
+  return Boolean(entry.audio?.tracks?.[0]?.url)
+}
+
+function formatDuration(value: unknown) {
+  const seconds = Number(value)
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${Math.round(seconds)}秒`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}分钟`
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  return remainingMinutes ? `${hours}小时${remainingMinutes}分钟` : `${hours}小时`
+}
+
+function podcastDuration(entry: NotionDiaryEntry) {
+  return formatDuration(entry.metrics?.['时长'])
 }
 
 function musicPlatform(entry: NotionDiaryEntry) {
@@ -104,14 +134,7 @@ function musicArtistHref(artist: NotionDiaryArtist) {
 }
 
 function readingDuration(entry: NotionDiaryEntry) {
-  const seconds = Number(entry.metrics?.['阅读时长'])
-  if (!Number.isFinite(seconds) || seconds <= 0) return ''
-  if (seconds < 60) return `${Math.round(seconds)}秒`
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes}分钟`
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes ? `${hours}小时${remainingMinutes}分钟` : `${hours}小时`
+  return formatDuration(entry.metrics?.['阅读时长'])
 }
 ---
 
@@ -125,7 +148,7 @@ function readingDuration(entry: NotionDiaryEntry) {
       <Fragment slot="head">
         <script is:inline data-astro-rerun>
           const category = new URL(location.href).searchParams.get('category')
-          if (['movie', 'music', 'reading'].includes(category || '')) {
+          if (['movie', 'music', 'reading', 'podcast'].includes(category || '')) {
             const target = new URL(`/media/${category}/`, location.origin)
             target.search = location.search
             location.replace(target)
@@ -223,6 +246,70 @@ function readingDuration(entry: NotionDiaryEntry) {
                           ))}
                         </p>
                       )}
+                    </div>
+                  </div>
+                </article>
+              </li>
+            ) : currentCategory === 'podcast' ? (
+              <li data-status={entry.card?.status?.trim() ?? ''} data-year={entry.date.slice(0, 4)}>
+                <article class="media-work media-work--podcast">
+                  <div class="media-work__body">
+                    <div class="media-work__poster media-work__poster--podcast">
+                      <img src={entry.card?.cover || '/site/podcast-cover.svg'} alt="" loading="lazy" />
+                      {entry.card?.status && <span class="media-work__status-badge">{entry.card.status}</span>}
+                      {podcastHasAudio(entry) && (
+                        <button
+                          type="button"
+                          class="media-work__play"
+                          data-music-play-id={entry.id}
+                          aria-label={`播放 ${entryTitle(entry)}`}
+                          title="播放"
+                        >
+                          <span class="i-lucide-play" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div class="media-work__content">
+                      <header class="media-work__header">
+                        <div class="media-work__title-row">
+                          <h2>
+                            {entryTitleHref(entry) ? (
+                              <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                            ) : entryTitle(entry)}
+                          </h2>
+                          {podcastHref(entry) && (
+                            <a
+                              href={podcastHref(entry)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="media-work__source media-work__source--music"
+                              aria-label="打开小宇宙条目"
+                              title="小宇宙"
+                            >
+                              <MediaSourceIcon name="小宇宙" />
+                            </a>
+                          )}
+                          {doubanHref(entry) && (
+                            <a
+                              href={doubanHref(entry)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="media-work__source media-work__source--music"
+                              aria-label="打开豆瓣条目"
+                              title="豆瓣"
+                            >
+                              <MediaSourceIcon name="豆瓣" />
+                            </a>
+                          )}
+                        </div>
+                        <p class="media-work__meta">
+                          <time datetime={entry.date}>{entry.date}</time>
+                          {podcastDuration(entry) && <span class="media-work__duration">{podcastDuration(entry)}</span>}
+                        </p>
+                        {entry.card?.subtitle && <p class="media-work__subtitle">{entry.card.subtitle}</p>}
+                      </header>
+                      {entryDescription(entry) && <p class="media-work__text">{entryDescription(entry)}</p>}
                     </div>
                   </div>
                 </article>
@@ -456,6 +543,11 @@ function readingDuration(entry: NotionDiaryEntry) {
     aspect-ratio: 1;
   }
 
+  .media-work--podcast .media-work__poster img {
+    aspect-ratio: 1;
+    background: #f7f2e8;
+  }
+
   .media-work__play {
     position: absolute;
     right: .35rem;
@@ -535,6 +627,10 @@ function readingDuration(entry: NotionDiaryEntry) {
     min-height: 5rem;
   }
 
+  .media-work--podcast .media-work__content {
+    min-height: 5rem;
+  }
+
   .media-work__header h2 {
     display: -webkit-box;
     margin: 0;
@@ -551,6 +647,21 @@ function readingDuration(entry: NotionDiaryEntry) {
     gap: .25rem .75rem;
     margin: .25rem 0 0;
     color: var(--color-tx-2);
+  }
+
+  .media-work__duration {
+    white-space: nowrap;
+  }
+
+  .media-work__subtitle {
+    display: -webkit-box;
+    margin: .25rem 0 0;
+    overflow: hidden;
+    color: var(--color-tx-2);
+    font-size: .85rem;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
   }
 
   .media-work__source {
@@ -586,6 +697,10 @@ function readingDuration(entry: NotionDiaryEntry) {
     }
 
     .media-work--music .media-work__content {
+      min-height: 4.5rem;
+    }
+
+    .media-work--podcast .media-work__content {
       min-height: 4.5rem;
     }
   }
