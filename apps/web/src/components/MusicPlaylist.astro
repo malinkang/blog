@@ -144,15 +144,33 @@ const hasTracks = allEntries.some((entry) => {
     const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
     const fallbackId = root.dataset.fallbackTrackId
     const fallbackPlaying = Boolean(fallback && fallbackId && !fallback.paused)
+    const pendingId = root.dataset.pendingMusicPlayId
 
     document.querySelectorAll<HTMLElement>('[data-music-play-id]').forEach((trigger) => {
       const id = trigger.dataset.musicPlayId
       const playing = Boolean(id && (
-        (playerPlaying && id === activeId) ||
-        (fallbackPlaying && id === fallbackId)
+        (pendingId && id === pendingId) ||
+        (!pendingId && playerPlaying && id === activeId) ||
+        (!pendingId && fallbackPlaying && id === fallbackId)
       ))
       updatePlayTriggerState(trigger, playing)
     })
+  }
+
+  function clearPendingPlayback(root: MusicPlayerRoot, expectedId?: string) {
+    const pendingId = root.dataset.pendingMusicPlayId
+    if (!pendingId || (expectedId && pendingId !== expectedId)) return
+    delete root.dataset.pendingMusicPlayId
+  }
+
+  function setPendingPlayback(root: MusicPlayerRoot, id: string) {
+    root.dataset.pendingMusicPlayId = id
+    syncPlaybackTriggers(root)
+  }
+
+  function cancelPendingPlayback(root: MusicPlayerRoot) {
+    root.dataset.musicSelectRequest = String(Number(root.dataset.musicSelectRequest ?? '0') + 1)
+    clearPendingPlayback(root)
   }
 
   function bindFallbackState(root: MusicPlayerRoot) {
@@ -160,8 +178,15 @@ const hasTracks = allEntries.some((entry) => {
     if (!fallback || fallback.dataset.stateBound === 'true') return
     fallback.dataset.stateBound = 'true'
     for (const eventName of ['play', 'pause', 'ended']) {
-      fallback.addEventListener(eventName, () => syncPlaybackTriggers(root))
+      fallback.addEventListener(eventName, () => {
+        if (eventName !== 'pause') clearPendingPlayback(root, root.dataset.fallbackTrackId)
+        syncPlaybackTriggers(root)
+      })
     }
+    fallback.addEventListener('error', () => {
+      clearPendingPlayback(root, root.dataset.fallbackTrackId)
+      syncPlaybackTriggers(root)
+    })
   }
 
   function playlistDataUrl(root: MusicPlayerRoot, source: PlaylistSource) {
@@ -383,14 +408,26 @@ const hasTracks = allEntries.some((entry) => {
             player.play()
             return
           }
-          if (current?.fallbackAttempted) return
+          if (current?.fallbackAttempted) {
+            clearPendingPlayback(root, current.id)
+            syncPlaybackTriggers(root)
+            return
+          }
           const currentUrl = current?.url
           void refreshTrack(root, activeSource, index, true).then((track) => {
-            if (!track) return
+            if (!track) {
+              clearPendingPlayback(root, current?.id)
+              syncPlaybackTriggers(root)
+              return
+            }
             const stillCurrent = Number(player.list.index ?? 0) === index
             let nextTrack = track
             if (track.url === currentUrl) {
-              if (!track.fallbackUrl || track.fallbackUrl === currentUrl) return
+              if (!track.fallbackUrl || track.fallbackUrl === currentUrl) {
+                clearPendingPlayback(root, current?.id)
+                syncPlaybackTriggers(root)
+                return
+              }
               nextTrack = {
                 ...track,
                 url: track.fallbackUrl,
@@ -407,9 +444,15 @@ const hasTracks = allEntries.some((entry) => {
             }
           })
         })
-        for (const eventName of ['play', 'pause', 'listswitch', 'ended']) {
-          player.on(eventName, () => syncPlaybackTriggers(root))
-        }
+        player.on('play', () => {
+          const index = Number(player.list.index ?? 0)
+          const active = getTracks(root, getActiveSource(root))[index]
+          clearPendingPlayback(root, active?.id)
+          syncPlaybackTriggers(root)
+        })
+        player.on('pause', () => syncPlaybackTriggers(root))
+        player.on('listswitch', () => syncPlaybackTriggers(root))
+        player.on('ended', () => syncPlaybackTriggers(root))
         const info = container.querySelector<HTMLElement>('.aplayer-info')
         const controller = info?.querySelector<HTMLElement>('.aplayer-controller')
         const lrcWrap = container.querySelector<HTMLElement>('.aplayer-lrc')
@@ -436,11 +479,41 @@ const hasTracks = allEntries.some((entry) => {
     const root = getRoot()
     if (!root) return
     const source: PlaylistSource = id.startsWith('podcast:') ? 'podcast' : 'music'
+    const player = root.__shirebookAPlayer
+    if (player?.audio && !player.audio.paused && getActiveSource(root) === source) {
+      const activeTrack = getTracks(root, source)[Number(player.list.index ?? 0)]
+      if (activeTrack?.id === id) {
+        cancelPendingPlayback(root)
+        player.pause()
+        syncPlaybackTriggers(root)
+        return
+      }
+    }
+    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
+    if (fallback && root.dataset.fallbackTrackId === id && !fallback.paused) {
+      cancelPendingPlayback(root)
+      fallback.pause()
+      syncPlaybackTriggers(root)
+      return
+    }
+    if (root.dataset.pendingMusicPlayId === id) return
+
+    const requestId = String(Number(root.dataset.musicSelectRequest ?? '0') + 1)
+    root.dataset.musicSelectRequest = requestId
+    setPendingPlayback(root, id)
+    const isLatestRequest = () => root.dataset.musicSelectRequest === requestId
+
     const tracks = await loadTracks(root, source)
+    if (!isLatestRequest()) return
     const index = tracks.findIndex(track => track.id === id)
-    if (index < 0) return
+    if (index < 0) {
+      clearPendingPlayback(root, id)
+      syncPlaybackTriggers(root)
+      return
+    }
 
     if (!root.__shirebookAPlayer) await mountGlobalPlayer(source)
+    if (!isLatestRequest()) return
     if (root.__shirebookAPlayer) {
       const activeIndex = Number(root.__shirebookAPlayer.list.index ?? 0)
       const activeSource = getActiveSource(root)
@@ -448,6 +521,7 @@ const hasTracks = allEntries.some((entry) => {
       const isCurrent = activeSource === source && activeTrack?.id === id
 
       if (isCurrent && root.__shirebookAPlayer.audio && !root.__shirebookAPlayer.audio.paused) {
+        cancelPendingPlayback(root)
         root.__shirebookAPlayer.pause()
         syncPlaybackTriggers(root)
         return
@@ -463,13 +537,19 @@ const hasTracks = allEntries.some((entry) => {
       syncPlaybackTriggers(root)
       return
     }
-    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
     const track = tracks[index]
-    if (!fallback || !track) return
+    if (!fallback || !track) {
+      clearPendingPlayback(root, id)
+      syncPlaybackTriggers(root)
+      return
+    }
     bindFallbackState(root)
     root.dataset.fallbackTrackId = id
     fallback.src = track.url
-    void fallback.play()
+    void fallback.play().catch(() => {
+      clearPendingPlayback(root, id)
+      syncPlaybackTriggers(root)
+    })
     syncPlaybackTriggers(root)
   }
 
