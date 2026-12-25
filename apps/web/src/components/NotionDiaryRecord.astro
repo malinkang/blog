@@ -537,6 +537,10 @@ const mediaHref = mediaCard?.url || entry.url
     background: var(--color-hover);
     color: var(--color-tx);
   }
+  .notion-diary-entry__music-trigger[data-playing='true'] {
+    border-color: var(--sb-accent, var(--color-tx-3));
+    background: var(--sb-tint, var(--color-hover));
+  }
   .notion-diary-entry__music-trigger [class^='i-lucide-'] {
     flex: 0 0 auto;
     font-size: .875rem;

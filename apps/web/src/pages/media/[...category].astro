@@ -84,6 +84,10 @@ function podcastHref(entry: NotionDiaryEntry) {
   return entry.links?.podcast || [entry.card?.url, entry.url].find(url => /xiaoyuzhoufm\.com\//.test(url ?? ''))
 }
 
+function podcastAuthorHref(entry: NotionDiaryEntry) {
+  return podcastHref(entry) || doubanHref(entry)
+}
+
 function podcastHasAudio(entry: NotionDiaryEntry) {
   return Boolean(entry.audio?.tracks?.[0]?.url)
 }
@@ -307,7 +311,13 @@ function readingDuration(entry: NotionDiaryEntry) {
                           <time datetime={entry.date}>{entry.date}</time>
                           {podcastDuration(entry) && <span class="media-work__duration">{podcastDuration(entry)}</span>}
                         </p>
-                        {entry.card?.subtitle && <p class="media-work__subtitle">{entry.card.subtitle}</p>}
+                        {entry.card?.subtitle && (
+                          <p class="media-work__subtitle">
+                            {podcastAuthorHref(entry) ? (
+                              <a href={podcastAuthorHref(entry)} target="_blank" rel="noopener noreferrer">{entry.card.subtitle}</a>
+                            ) : entry.card.subtitle}
+                          </p>
+                        )}
                       </header>
                     </div>
                   </div>
@@ -562,10 +572,16 @@ function readingDuration(entry: NotionDiaryEntry) {
     color: #fff;
     cursor: pointer;
     backdrop-filter: blur(5px);
+    transition: background-color 140ms ease;
   }
 
   .media-work__play:hover {
     background: var(--color-tx);
+  }
+
+  .media-work__play[data-playing='true'],
+  .media-work__play[data-playing='true']:hover {
+    background: var(--sb-accent);
   }
 
   .media-work__play [class^='i-lucide-'] {

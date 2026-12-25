@@ -49,6 +49,8 @@ const hasTracks = allEntries.some((entry) => {
   type APlayerInstance = {
     container?: HTMLElement
     play: () => void
+    pause: () => void
+    audio?: HTMLAudioElement
     on: (event: string, callback: (...args: unknown[]) => void) => void
     list: {
       add: (audios: Array<Record<string, unknown>>) => void
@@ -119,6 +121,49 @@ const hasTracks = allEntries.some((entry) => {
     return root.__shirebookTracksBySource?.[source] ?? []
   }
 
+  function updatePlayTriggerState(trigger: HTMLElement, playing: boolean) {
+    const icon = trigger.querySelector<HTMLElement>('[class^="i-lucide-"], [class*=" i-lucide-"]')
+    icon?.classList.toggle('i-lucide-pause', playing)
+    icon?.classList.toggle('i-lucide-play', !playing)
+    trigger.dataset.playing = String(playing)
+
+    if (!trigger.dataset.musicPlayLabel) {
+      trigger.dataset.musicPlayLabel = trigger.getAttribute('aria-label') ?? ''
+    }
+    const label = trigger.dataset.musicPlayLabel
+    if (label) trigger.setAttribute('aria-label', playing ? label.replace(/^播放/, '暂停') : label)
+    if (trigger.hasAttribute('title')) trigger.setAttribute('title', playing ? '暂停' : '播放')
+  }
+
+  function syncPlaybackTriggers(root: MusicPlayerRoot) {
+    const player = root.__shirebookAPlayer
+    const activeSource = getActiveSource(root)
+    const activeIndex = Number(player?.list.index ?? 0)
+    const activeId = player ? getTracks(root, activeSource)[activeIndex]?.id : undefined
+    const playerPlaying = Boolean(player?.audio && !player.audio.paused)
+    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
+    const fallbackId = root.dataset.fallbackTrackId
+    const fallbackPlaying = Boolean(fallback && fallbackId && !fallback.paused)
+
+    document.querySelectorAll<HTMLElement>('[data-music-play-id]').forEach((trigger) => {
+      const id = trigger.dataset.musicPlayId
+      const playing = Boolean(id && (
+        (playerPlaying && id === activeId) ||
+        (fallbackPlaying && id === fallbackId)
+      ))
+      updatePlayTriggerState(trigger, playing)
+    })
+  }
+
+  function bindFallbackState(root: MusicPlayerRoot) {
+    const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
+    if (!fallback || fallback.dataset.stateBound === 'true') return
+    fallback.dataset.stateBound = 'true'
+    for (const eventName of ['play', 'pause', 'ended']) {
+      fallback.addEventListener(eventName, () => syncPlaybackTriggers(root))
+    }
+  }
+
   function playlistDataUrl(root: MusicPlayerRoot, source: PlaylistSource) {
     return source === 'podcast'
       ? root.dataset.globalPodcastDataUrl
@@ -165,7 +210,7 @@ const hasTracks = allEntries.some((entry) => {
     if (!force) {
       if (isNotionPlaybackUrl(current.url)) return current
       if (current.resolvedAt && Date.now() - current.resolvedAt < TRACK_RESOLUTION_TTL) return current
-      if (!/^https:\/\/prod-files-secure\.s3\.us-west-2\.amazonaws\.com\//.test(current.url)) return current
+      if (!current.url.startsWith('https://prod-files-secure.s3.us-west-2.amazonaws.com/')) return current
     }
 
     try {
@@ -362,6 +407,9 @@ const hasTracks = allEntries.some((entry) => {
             }
           })
         })
+        for (const eventName of ['play', 'pause', 'listswitch', 'ended']) {
+          player.on(eventName, () => syncPlaybackTriggers(root))
+        }
         const info = container.querySelector<HTMLElement>('.aplayer-info')
         const controller = info?.querySelector<HTMLElement>('.aplayer-controller')
         const lrcWrap = container.querySelector<HTMLElement>('.aplayer-lrc')
@@ -369,9 +417,11 @@ const hasTracks = allEntries.some((entry) => {
         root.__shirebookAPlayer = player
         root.dataset.aplayerReady = 'true'
         fallback?.remove()
+        syncPlaybackTriggers(root)
         return player
       } catch {
         root.dataset.aplayerFallback = 'true'
+        bindFallbackState(root)
         return undefined
       }
     })()
@@ -392,20 +442,35 @@ const hasTracks = allEntries.some((entry) => {
 
     if (!root.__shirebookAPlayer) await mountGlobalPlayer(source)
     if (root.__shirebookAPlayer) {
+      const activeIndex = Number(root.__shirebookAPlayer.list.index ?? 0)
+      const activeSource = getActiveSource(root)
+      const activeTrack = getTracks(root, activeSource)[activeIndex]
+      const isCurrent = activeSource === source && activeTrack?.id === id
+
+      if (isCurrent && root.__shirebookAPlayer.audio && !root.__shirebookAPlayer.audio.paused) {
+        root.__shirebookAPlayer.pause()
+        syncPlaybackTriggers(root)
+        return
+      }
+
       if (root.__shirebookPlaylistSource !== source) {
         switchPlaylist(root.__shirebookAPlayer, root, tracks, source)
       }
       const track = await refreshTrack(root, source, index)
       if (track) updatePlayerTrack(root.__shirebookAPlayer, index, track)
-      root.__shirebookAPlayer.list.switch(index)
+      if (!isCurrent) root.__shirebookAPlayer.list.switch(index)
       root.__shirebookAPlayer.play()
+      syncPlaybackTriggers(root)
       return
     }
     const fallback = root.querySelector<HTMLAudioElement>('.global-music-player__fallback')
     const track = tracks[index]
     if (!fallback || !track) return
+    bindFallbackState(root)
+    root.dataset.fallbackTrackId = id
     fallback.src = track.url
     void fallback.play()
+    syncPlaybackTriggers(root)
   }
 
   function bindGlobalPlayer() {
@@ -425,7 +490,10 @@ const hasTracks = allEntries.some((entry) => {
 
   bindGlobalPlayer()
   document.addEventListener('astro:page-load', () => {
-    if (getRoot()?.__shirebookAPlayer) void mountGlobalPlayer()
+    const root = getRoot()
+    if (!root) return
+    syncPlaybackTriggers(root)
+    if (root.__shirebookAPlayer) void mountGlobalPlayer()
   })
   if (getRoot()?.__shirebookAPlayer) void mountGlobalPlayer()
 </script>
