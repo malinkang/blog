@@ -1,7 +1,7 @@
 ---
 import NavIcon from '@/components/NavIcon.astro'
 import { SITE_TAGLINE, SITE_TITLE } from '@/consts'
-import { getMediaCategoryPath, mediaCategories } from '@/media'
+import { getMediaCategoryPath, mediaCategories, type MediaCategory } from '@/media'
 
 type NavItem = { href: string; label: string; icon: string; match: RegExp }
 
@@ -13,6 +13,11 @@ const extraNav: NavItem[] = [
 const pathname = Astro.url.pathname
 const isCurrent = (item: NavItem) => item.match.test(pathname)
 const mediaCurrent = pathname.startsWith('/media/')
+const mediaIcons: Record<MediaCategory, string> = {
+  movie: 'movie',
+  music: 'music',
+  reading: 'books',
+}
 ---
 
 <header class="sb-header">
@@ -42,7 +47,7 @@ const mediaCurrent = pathname.startsWith('/media/')
         <div class="sb-subnav" id="sb-subnav-media">
           {mediaCategories.map(category => (
             <a href={getMediaCategoryPath(category.value)}>
-              <span class="sb-nav-ico"><NavIcon name="media" /></span>
+              <span class="sb-nav-ico"><NavIcon name={mediaIcons[category.value]} /></span>
               <span class="sb-nav-label">{category.label}</span>
             </a>
           ))}

@@ -13,7 +13,10 @@ const { calendarHref = '/calendar/', mapHref = '/map/', mode } = Astro.props
 <nav class="calendar-mode-switch" aria-label="日历视图" data-calendar-mode-switch data-mode={mode}>
   <span class="calendar-mode-switch__indicator" aria-hidden="true" />
   <a href={calendarHref} data-mode="calendar" aria-current={mode === 'calendar' ? 'page' : undefined}>
-    <span class="i-lucide-calendar-days" aria-hidden="true" />
+    <svg class="calendar-mode-switch__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7" />
+      <path d="M16 3v4M8 3v4M4 11h16" />
+    </svg>
     日历
   </a>
   <a href={mapHref} data-mode="map" aria-current={mode === 'map' ? 'page' : undefined}>
@@ -69,8 +72,14 @@ const { calendarHref = '/calendar/', mapHref = '/map/', mode } = Astro.props
       }
     }
 
-    & a span {
+    & a span,
+    & a svg {
       font-size: 0.9375rem;
+    }
+
+    & a svg {
+      width: 0.9375rem;
+      height: 0.9375rem;
     }
   }
 
