@@ -270,7 +270,7 @@ function plainText(value) {
   if (!value) return ''
   if (Array.isArray(value)) return value.map(plainText).filter(Boolean).join('')
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
-    return String(value)
+    return String(value).replace(/\uFFFD/g, '')
   if (typeof value !== 'object') return ''
   return plainText(
     value.plain_text ?? value.text?.content ?? value.content ?? value.name ?? value.title,
