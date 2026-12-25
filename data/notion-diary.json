@@ -1,5 +1,345 @@
 [
   {
+    "id": "music:44186019-c92c-810b-9b59-fd97cbbbb254",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-810b-9b59-fd97cbbbb254",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "千里之外 (feat. 费玉清)",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/536285259",
+    "links": {
+      "notion": "https://app.notion.com/p/feat-44186019c92c810b9b59fd97cbbbb254"
+    },
+    "card": {
+      "title": "千里之外 (feat. 费玉清)",
+      "cover": "/notion-diary/covers/cd0fb68ae382ceb58a49364b.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/536285259"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "千里之外 (feat. 费玉清)",
+          "artist": "周杰伦",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/668ef1c1-43a4-4b9d-bff6-7a89a401dfc5/%E5%8D%83%E9%87%8C%E4%B9%8B%E5%A4%96_%28feat._%E8%B4%B9%E7%8E%89%E6%B8%85%29.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/6124a9ba495ba630f2fc688d.lrc",
+          "notionPageId": "44186019-c92c-810b-9b59-fd97cbbbb254"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-8152-bd1c-c6e3fe91fc98",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-8152-bd1c-c6e3fe91fc98",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "说好不哭",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1480230401",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c8152bd1cc6e3fe91fc98"
+    },
+    "card": {
+      "title": "说好不哭",
+      "cover": "/notion-diary/covers/bbcbe5a487fb7d4b98d0472f.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1480230401"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "说好不哭",
+          "artist": "周杰伦、五月天 阿信",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/58769f17-5bdb-4812-b8ae-ad4ea0a40f28/%E8%AF%B4%E5%A5%BD%E4%B8%8D%E5%93%AD.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            },
+            {
+              "name": "五月天 阿信",
+              "appleUrl": "https://music.apple.com/cn/artist/%E4%BA%94%E6%9C%88%E5%A4%A9-%E9%98%BF%E4%BF%A1/185511960"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/873232d7ddffb1bbf693c85a.lrc",
+          "notionPageId": "44186019-c92c-8152-bd1c-c6e3fe91fc98"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-8154-a8d2-f0aa57675171",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-8154-a8d2-f0aa57675171",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "双截棍",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/535739358",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c8154a8d2f0aa57675171"
+    },
+    "card": {
+      "title": "双截棍",
+      "cover": "/notion-diary/covers/2a90e5c7a873e5278b080726.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/535739358"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "双截棍",
+          "artist": "周杰伦",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/66f17518-c15d-4b2b-a017-ed3564eacb17/%E5%8F%8C%E6%88%AA%E6%A3%8D.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/a4bc04ab1aa46722ade47e4d.lrc",
+          "notionPageId": "44186019-c92c-8154-a8d2-f0aa57675171"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-815e-9700-c8d2b840fade",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-815e-9700-c8d2b840fade",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "听妈妈的话",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/536285258",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c815e9700c8d2b840fade"
+    },
+    "card": {
+      "title": "听妈妈的话",
+      "cover": "/notion-diary/covers/9448b2909b71b4c5e2a7bd8e.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/536285258"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "听妈妈的话",
+          "artist": "周杰伦",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/7dad7f55-cc8f-48a9-baca-39b5974f998e/%E5%90%AC%E5%A6%88%E5%A6%88%E7%9A%84%E8%AF%9D.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/febccc56e6dcc951609e7bd3.lrc",
+          "notionPageId": "44186019-c92c-815e-9700-c8d2b840fade"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-8198-8b9f-f39c0154342a",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-8198-8b9f-f39c0154342a",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "那个夏天",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/883501723",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c81988b9ff39c0154342a"
+    },
+    "card": {
+      "title": "那个夏天",
+      "cover": "/notion-diary/covers/461999db0d3c144f26d63357.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/883501723"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "那个夏天",
+          "artist": "久石让",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/8781e9e1-344a-46e2-b64d-cd28b0f48456/%E9%82%A3%E4%B8%AA%E5%A4%8F%E5%A4%A9.m4a",
+          "artists": [
+            {
+              "name": "久石让",
+              "appleUrl": "https://music.apple.com/cn/artist/%E4%B9%85%E7%9F%B3%E8%AE%A9/74486938",
+              "neteaseUrl": "https://www.kuwo.cn/artist_detail/35488"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/a5d8f1047fb01bede4f54826.lrc",
+          "notionPageId": "44186019-c92c-8198-8b9f-f39c0154342a"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-8198-95e3-c437898807ca",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-8198-95e3-c437898807ca",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "说谎",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/547173705",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c819895e3c437898807ca"
+    },
+    "card": {
+      "title": "说谎",
+      "cover": "/notion-diary/covers/213b07861ed9a93f83eb7196.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/547173705"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "说谎",
+          "artist": "林宥嘉",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/259ca522-ca19-40b2-92d0-aafa49f9ebbd/%E8%AF%B4%E8%B0%8E.m4a",
+          "artists": [
+            {
+              "name": "林宥嘉",
+              "appleUrl": "https://music.apple.com/cn/artist/%E6%9E%97%E5%AE%A5%E5%98%89/436847316",
+              "neteaseUrl": "https://music.163.com/#/artist?id=3685"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/5460e7c4c64a7da13ca89de8.lrc",
+          "notionPageId": "44186019-c92c-8198-95e3-c437898807ca"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-81e2-b3ab-e896c712f736",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-81e2-b3ab-e896c712f736",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "发如雪",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/536009644",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c81e2b3abe896c712f736"
+    },
+    "card": {
+      "title": "发如雪",
+      "cover": "/notion-diary/covers/a235fd9664e15a29d3c0e3c4.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/536009644"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "发如雪",
+          "artist": "周杰伦",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/f6b24777-36eb-4c34-bfda-3a5589bd3ff2/%E5%8F%91%E5%A6%82%E9%9B%AA.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/e63290a513257349c4f9148a.lrc",
+          "notionPageId": "44186019-c92c-81e2-b3ab-e896c712f736"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44186019-c92c-81f8-929f-f2a6598db93d",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44186019-c92c-81f8-929f-f2a6598db93d",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-26",
+    "timestamp": "2026-12-25T21:08:00.000+00:00",
+    "title": "龙卷风",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/535791117",
+    "links": {
+      "notion": "https://app.notion.com/p/44186019c92c81f8929ff2a6598db93d"
+    },
+    "card": {
+      "title": "龙卷风",
+      "cover": "/notion-diary/covers/04bdf83b13252054b415ae37.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/535791117"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "龙卷风",
+          "artist": "周杰伦",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/115d3988-edf6-46e6-a5e6-370d35f31cd7/%E9%BE%99%E5%8D%B7%E9%A3%8E.m4a",
+          "artists": [
+            {
+              "name": "周杰伦",
+              "appleUrl": "https://music.apple.com/cn/artist/%E5%91%A8%E6%9D%B0%E4%BC%A6/300117743",
+              "neteaseUrl": "https://music.163.com/#/artist?id=6452"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/0e1f894b598e78754b6634bf.lrc",
+          "notionPageId": "44186019-c92c-81f8-929f-f2a6598db93d"
+        }
+      ]
+    }
+  },
+  {
     "id": "podcast:44186019-c92c-8116-8f3a-c5e0ecfdc313",
     "source": "podcast",
     "type": "podcast",
@@ -99177,6 +99517,7 @@
             },
             {
               "name": "林宥嘉",
+              "appleUrl": "https://music.apple.com/cn/artist/%E6%9E%97%E5%AE%A5%E5%98%89/436847316",
               "neteaseUrl": "https://music.163.com/#/artist?id=3685"
             }
           ],
