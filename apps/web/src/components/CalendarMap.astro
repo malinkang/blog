@@ -11,7 +11,7 @@ import TripCoverCollage from '@/components/TripCoverCollage.astro'
 import TripDetails from '@/components/TripDetails.astro'
 import MomentLightboxMedia from '@/components/MomentLightboxMedia.astro'
 import Layout from '@/layouts/Layout.astro'
-import { getActiveDateKeys, getMapRecords, getMapYears, getMappedLocationGroups, getMomentPath, getMapMoments, getMonthPath, getTrips, isLived } from '@/moments'
+import { getActiveDateKeys, getCalendarDateKeys, getMapRecords, getMapYears, getMappedLocationGroups, getMomentPath, getMapMoments, getMonthPath, getTrips, isLived } from '@/moments'
 import { formatKilometers, getCarSummary } from '@/car'
 import { getTripData, getTripSummaries, getTripSummary } from '@/moments/trip-data'
 import { getTripCollage } from '@/moments/trip-images'
@@ -89,11 +89,12 @@ const yearColor = createYearPalette(years)
 const periodMoments = period
   ? getMapRecords(moments).filter(record => record.dateKey.startsWith(`${period.year}-`))
   : []
-// Each year's latest month with Moments: where the calendar link goes for a whole year.
-const livedDates = getActiveDateKeys(moments.filter(isLived))
-const latestMonths = Object.fromEntries(livedDates.map(dateKey => [dateKey.slice(0, 4), dateKey.slice(0, 7)]))
-// The calendar's months run from its first Moment's to its latest's; a plan's month past them has none.
-const calendarSpan: [string, string] = [livedDates[0]?.slice(0, 7) ?? '', livedDates.at(-1)?.slice(0, 7) ?? '']
+const notionDiaryEntries = readNotionDiary()
+// Each year's latest month with Moments or synced entries: where the calendar link goes for a whole year.
+const calendarDates = getCalendarDateKeys(moments.filter(isLived), notionDiaryEntries)
+const latestMonths = Object.fromEntries(calendarDates.map(dateKey => [dateKey.slice(0, 4), dateKey.slice(0, 7)]))
+// The calendar's months run from its first date to its latest; a plan's month past them has none.
+const calendarSpan: [string, string] = [calendarDates[0]?.slice(0, 7) ?? '', calendarDates.at(-1)?.slice(0, 7) ?? '']
 const getCalendarHref = (picked: typeof period) => {
   const monthKey = picked?.month === undefined
     ? picked && latestMonths[picked.year]
@@ -114,7 +115,6 @@ const periodLabel = period
 const isInPeriodKey = (dateKey: string) => !period || dateKey.startsWith(
   period.month === undefined ? `${period.year}-` : `${period.year}-${String(period.month).padStart(2, '0')}-`,
 )
-const notionDiaryEntries = readNotionDiary()
 const yearNotionEntries = period
   ? notionDiaryEntries.filter(entry => entry.date.startsWith(`${period.year}-`))
   : []

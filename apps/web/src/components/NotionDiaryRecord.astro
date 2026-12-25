@@ -1,18 +1,19 @@
 ---
-import { type NotionDiaryEntry } from '@/data/notion-diary'
+import { getNotionDiaryDisplayTitle, type NotionDiaryEntry } from '@/data/notion-diary'
 import MediaWorkCard from '@/components/MediaWorkCard.astro'
 import type { MediaCategory } from '@/media'
 import { getMomentPath } from '@/moments'
 
 interface Props {
   entry: NotionDiaryEntry
-  variant?: 'feed' | 'map'
+  variant?: 'calendar' | 'feed' | 'map'
 }
 
 const { entry, variant = 'feed' } = Astro.props
 const track = entry.audio?.tracks?.[0]
 const isMusic = entry.source === 'music' || entry.type === 'music'
 const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
+const isReadingLog = entry.type === 'reading-log'
 const isPlayableAudio = (isMusic || isPodcast) && Boolean(track?.url)
 const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableAudio
 const isReadingCard = ['reading', 'reading-log', 'time', 'workout', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
@@ -80,23 +81,45 @@ const mediaCard = isReadingCard ? entry.card : undefined
 const mediaRating = normalizeRating(mediaCard?.rating ?? entry.metrics?.['豆瓣评分'])
 const mediaDescription = mediaCard?.description || entry.summary
 const mediaHref = mediaCard?.url || entry.url
+const mediaTitle = getNotionDiaryDisplayTitle(entry)
+
+function formatReadingDuration(seconds: number | undefined) {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${Math.round(seconds)} 秒`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} 分钟`
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  return remainingMinutes ? `${hours} 小时 ${remainingMinutes} 分钟` : `${hours} 小时`
+}
+
+const readingLogDuration = isReadingLog
+  ? formatReadingDuration(entry.durationSeconds ?? Number(entry.metrics?.['阅读时长']))
+  : ''
+const mediaSubtitle = isReadingLog && readingLogDuration
+  ? `阅读 ${readingLogDuration}`
+  : mediaCard?.subtitle
+const isTimeline = variant === 'map' || variant === 'calendar'
 ---
 
 <article class:list={[
   'notion-diary-entry',
   {
-    'moment-entry': variant === 'map',
+    'moment-entry': isTimeline,
     'notion-diary-entry--media-work': isMediaWork,
     'notion-diary-entry--map': variant === 'map',
+    'notion-diary-entry--calendar': variant === 'calendar',
   },
 ]}>
   {
-    variant === 'map'
+    isTimeline
       ? (
           <header class="notion-diary-entry__header moment-entry__header">
-            <a class="notion-diary-entry__date" href={getMomentPath(entry.date)}>
-              <time datetime={entry.date}>{formatMapDate(entry.date)}</time>
-            </a>
+            {variant === 'map' && (
+              <a class="notion-diary-entry__date" href={getMomentPath(entry.date)}>
+                <time datetime={entry.date}>{formatMapDate(entry.date)}</time>
+              </a>
+            )}
             <time datetime={entry.timestamp}>{formatMapTime(entry.timestamp, entry.date)}</time>
             {!isMediaWork && <span class="notion-diary-entry__source">{label}</span>}
           </header>
@@ -122,14 +145,14 @@ const mediaHref = mediaCard?.url || entry.url
           <div class="douban-card__subject">
             <div class="douban-card__cover">
               {mediaCard?.cover ? (
-                <img src={mediaCard.cover} alt={`${mediaCard.title} 封面`} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                <img src={mediaCard.cover} alt={`${mediaTitle} 封面`} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
               ) : (
                 <div class="douban-card__cover-fallback" aria-hidden="true">{(mediaCard?.category || '记录').slice(0, 1)}</div>
               )}
               {mediaCard?.status && <span class="douban-card__cover-status">{mediaCard.status}</span>}
             </div>
             <div class="douban-card__content">
-              <h3>{mediaCard?.title || entry.title}</h3>
+              <h3>{mediaTitle}</h3>
               {mediaRating !== null && (
                 <div class="douban-card__rating" aria-label={`评分 ${mediaRating}/5`}>
                   <span class="douban-card__stars" aria-hidden="true">
@@ -139,7 +162,7 @@ const mediaHref = mediaCard?.url || entry.url
                   <span>{Number.isInteger(mediaRating) ? `${mediaRating}/5` : `${mediaRating.toFixed(1)}/5`}</span>
                 </div>
               )}
-              {mediaCard?.subtitle && <div class="douban-card__subtitle">{mediaCard.subtitle}</div>}
+              {mediaSubtitle && <div class="douban-card__subtitle">{mediaSubtitle}</div>}
               {mediaCard?.extra && <div class="douban-card__extra">{mediaCard.extra}</div>}
               {mediaDescription && <div class="douban-card__description">{mediaDescription}</div>}
             </div>
@@ -234,7 +257,8 @@ const mediaHref = mediaCard?.url || entry.url
     color: var(--color-tx-3);
     font-size: .68rem;
   }
-  .notion-diary-entry--map {
+  .notion-diary-entry--map,
+  .notion-diary-entry--calendar {
     display: block;
     padding-block: 1.5rem;
     border: 0;
@@ -242,12 +266,16 @@ const mediaHref = mediaCard?.url || entry.url
     background: transparent;
   }
   .notion-diary-entry--map + .notion-diary-entry--map,
+  .notion-diary-entry--calendar + .notion-diary-entry--calendar,
   .notion-diary-entry--map + :global(.moment-entry),
+  .notion-diary-entry--calendar + :global(.moment-entry),
   :global(.moment-entry) + .notion-diary-entry--map,
+  :global(.moment-entry) + .notion-diary-entry--calendar,
   :global([data-trip-map-moments-month] > article:not(:first-of-type)) {
     border-top: 1px solid var(--color-border);
   }
-  .notion-diary-entry--map .notion-diary-entry__header {
+  .notion-diary-entry--map .notion-diary-entry__header,
+  .notion-diary-entry--calendar .notion-diary-entry__header {
     display: flex;
     align-items: center;
     gap: .5rem;
@@ -257,7 +285,8 @@ const mediaHref = mediaCard?.url || entry.url
     font-size: .75rem;
     line-height: 1rem;
   }
-  .notion-diary-entry--map .notion-diary-entry__header > * {
+  .notion-diary-entry--map .notion-diary-entry__header > *,
+  .notion-diary-entry--calendar .notion-diary-entry__header > * {
     flex-shrink: 0;
     white-space: nowrap;
   }
@@ -271,12 +300,14 @@ const mediaHref = mediaCard?.url || entry.url
     color: var(--color-tx-2);
     text-decoration: none;
   }
-  .notion-diary-entry--map .notion-diary-entry__header [class^='i-lucide-'] {
+  .notion-diary-entry--map .notion-diary-entry__header [class^='i-lucide-'],
+  .notion-diary-entry--calendar .notion-diary-entry__header [class^='i-lucide-'] {
     flex-shrink: 0;
     font-size: .875rem;
     line-height: 1.25rem;
   }
-  .notion-diary-entry--map .notion-diary-entry__body {
+  .notion-diary-entry--map .notion-diary-entry__body,
+  .notion-diary-entry--calendar .notion-diary-entry__body {
     width: 100%;
   }
   .notion-diary-entry__media-work {
@@ -423,7 +454,8 @@ const mediaHref = mediaCard?.url || entry.url
       width: 3rem;
       height: 3rem;
     }
-    .notion-diary-entry--map {
+    .notion-diary-entry--map,
+    .notion-diary-entry--calendar {
       padding-inline: 0;
     }
     .douban-card__subject {

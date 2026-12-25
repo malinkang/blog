@@ -12,7 +12,12 @@ import {
 import type { CollectionEntry } from 'astro:content'
 import { getCollection } from 'astro:content'
 import { getAssetUrl, getFrameSources, getResizedSources } from '@/asset-url'
-import { getNotionDiaryYears } from '@/data/notion-diary'
+import {
+  getArchiveMonthKeysForDateKeys,
+  getArchiveMonthKeysFromRecords,
+  mergeCalendarDateKeys,
+} from '@/calendar-dates'
+import { getNotionDiaryYears, readNotionDiary, type NotionDiaryEntry } from '@/data/notion-diary'
 import { locations, type LocationId } from '@/data/locations'
 import {
   isMomentShown,
@@ -168,29 +173,23 @@ export function getActiveDateKeys(moments: readonly Pick<MapRecord, 'dateKey'>[]
 }
 
 export function getArchiveMonthKeys(moments: Moment[]) {
-  const activeDates = getActiveDateKeys(moments)
+  return getArchiveMonthKeysFromRecords(moments)
+}
 
-  if (activeDates.length === 0) {
-    return []
-  }
+/** Dates with a Moment or a synced Notion entry, for the calendar's day pages and navigation. */
+export function getCalendarDateKeys(
+  moments: readonly Pick<MapRecord, 'dateKey'>[],
+  notionEntries: readonly Pick<NotionDiaryEntry, 'date'>[] = readNotionDiary(),
+) {
+  return mergeCalendarDateKeys(getActiveDateKeys(moments), notionEntries)
+}
 
-  const [startYear, startMonth] = parseMonthKey(activeDates[0]!)
-  const [endYear, endMonth] = parseMonthKey(activeDates.at(-1)!)
-  const months = []
-  let year = startYear
-  let month = startMonth
-
-  while (year < endYear || (year === endYear && month <= endMonth)) {
-    months.push(`${year}-${String(month).padStart(2, '0')}`)
-    month += 1
-
-    if (month === 13) {
-      month = 1
-      year += 1
-    }
-  }
-
-  return months
+/** Months the calendar can show: Moments and synced Notion entries alike, gaps included. */
+export function getCalendarMonthKeys(
+  moments: readonly Pick<MapRecord, 'dateKey'>[],
+  notionEntries: readonly Pick<NotionDiaryEntry, 'date'>[] = readNotionDiary(),
+) {
+  return getArchiveMonthKeysForDateKeys(getCalendarDateKeys(moments, notionEntries))
 }
 
 let checkins: MapCheckin[] | undefined
@@ -701,17 +700,6 @@ function resolveRemoteImage(image: PublishedImage): RemoteImage {
     src: getAssetUrl(image.key),
     width: image.width,
   }
-}
-
-function parseMonthKey(key: string): [number, number] {
-  const year = Number.parseInt(key.slice(0, 4), 10)
-  const month = Number.parseInt(key.slice(5, 7), 10)
-
-  if (!Number.isInteger(year) || !Number.isInteger(month)) {
-    throw new Error(`Invalid month key: ${key}`)
-  }
-
-  return [year, month]
 }
 
 export type { PublishedVideo }

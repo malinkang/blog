@@ -1,9 +1,9 @@
 ---
 import CalendarView from '@/components/CalendarView.astro'
-import { getArchiveMonthKeys, getMoments } from '@/moments'
+import { getCalendarMonthKeys, getMoments } from '@/moments'
 
 export async function getStaticPaths() {
-  const monthKeys = getArchiveMonthKeys(await getMoments())
+  const monthKeys = getCalendarMonthKeys(await getMoments())
 
   return monthKeys.map((key) => {
     const year = key.slice(0, 4)

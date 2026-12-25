@@ -9,6 +9,13 @@ import CalendarModeSwitch from '@/components/CalendarModeSwitch.astro'
 import CalendarAgenda from '@/components/CalendarAgenda.astro'
 import MomentEntry from '@/components/MomentEntry.astro'
 import MomentLightbox from '@/components/MomentLightbox.astro'
+import NotionDiaryRecord from '@/components/NotionDiaryRecord.astro'
+import { mergeCalendarTimeline } from '@/calendar-dates'
+import {
+  getNotionDiaryDisplayTitle,
+  readNotionDiary,
+  type NotionDiaryEntry,
+} from '@/data/notion-diary'
 import {
   getChinaCalendarDay,
   getChinaCalendarDayDescription,
@@ -19,12 +26,12 @@ import { getStopAnchor } from '@/moments/trip-data'
 import Layout from '@/layouts/Layout.astro'
 import { formatCalendarDay, getCalendarDayDescription, getCalendarText, getDayMomentCard, getPageCardPath, getPageTitle } from '@/page-cards'
 import {
-  getActiveDateKeys,
-  getArchiveMonthKeys,
   getBills,
   getCarCharges,
   getCarDays,
+  getCalendarDateKeys,
   getCalendarDateKey,
+  getCalendarMonthKeys,
   getMapYears,
   getMomentDateLabel,
   getMomentHeadline,
@@ -64,6 +71,7 @@ type CalendarDay = {
   day: number
   mediaCount: number
   moments: Moment[]
+  notionEntries: NotionDiaryEntry[]
   thumbnail: ResolvedMomentMedia | undefined
   /** The car's charges that day, each with the public bill paid for it, and what it drove. */
   charges: ChatCharge[]
@@ -72,8 +80,9 @@ type CalendarDay = {
 
 const { canonicalPath, month, selectedDate, sharedMoment, year } = Astro.props
 const moments = await getMoments()
-const activeDateKeys = getActiveDateKeys(moments)
-const monthKeys = getArchiveMonthKeys(moments)
+const notionEntries = readNotionDiary()
+const activeDateKeys = getCalendarDateKeys(moments, notionEntries)
+const monthKeys = getCalendarMonthKeys(moments, notionEntries)
 const monthKey = `${year}-${String(month).padStart(2, '0')}`
 const currentMonthIndex = monthKeys.indexOf(monthKey)
 const previousMonth = currentMonthIndex > 0 ? monthKeys[currentMonthIndex - 1] : undefined
@@ -81,6 +90,7 @@ const nextMonth = currentMonthIndex >= 0 && currentMonthIndex < monthKeys.length
   ? monthKeys[currentMonthIndex + 1]
   : undefined
 const momentsByDate = Map.groupBy(moments, moment => moment.dateKey)
+const notionEntriesByDate = Map.groupBy(notionEntries, entry => entry.date)
 // The car's month: its charges, each with the bill paid at its very time, and what it drove each day.
 const monthCharges = pairCharges(
   getCarCharges().filter(charge => charge.startedAt.startsWith(monthKey)),
@@ -95,6 +105,7 @@ const calendarDays: Array<CalendarDay | undefined> = Array.from({ length: firstW
 for (let day = 1; day <= daysInMonth; day += 1) {
   const dateKey = `${monthKey}-${String(day).padStart(2, '0')}`
   const dayMoments = momentsByDate.get(dateKey) ?? []
+  const dayNotionEntries = notionEntriesByDate.get(dateKey) ?? []
   const allMedia = dayMoments.flatMap(moment => moment.media)
   const thumbnail = getShowcaseMedia(allMedia).find(item => item.type !== 'video' || item.poster)
 
@@ -105,6 +116,7 @@ for (let day = 1; day <= daysInMonth; day += 1) {
     day,
     mediaCount: allMedia.length,
     moments: dayMoments,
+    notionEntries: dayNotionEntries,
     thumbnail,
     charges: chargesByDate.get(dateKey) ?? [],
     drive: drivesByDate.get(dateKey),
@@ -122,10 +134,18 @@ const desktopCalendarDays = calendarDays.length === 42
     ]
   : calendarDays
 const activeCalendarDays = calendarDays.filter(
-  (day): day is CalendarDay => Boolean(day && (day.moments.length || day.anniversaries.length || day.charges.length || day.drive)),
+  (day): day is CalendarDay => Boolean(day && (
+    day.moments.length
+    || day.notionEntries.length
+    || day.anniversaries.length
+    || day.charges.length
+    || day.drive
+  )),
 )
 const today = getCalendarDateKey(new Date())
 const selectedMoments = selectedDate ? momentsByDate.get(selectedDate) ?? [] : []
+const selectedNotionEntries = selectedDate ? notionEntriesByDate.get(selectedDate) ?? [] : []
+const selectedTimeline = mergeCalendarTimeline(selectedMoments, selectedNotionEntries)
 const selectedDateIndex = selectedDate ? activeDateKeys.indexOf(selectedDate) : -1
 const previousDate = selectedDateIndex > 0 ? activeDateKeys[selectedDateIndex - 1] : undefined
 const nextDate = selectedDateIndex >= 0 && selectedDateIndex < activeDateKeys.length - 1
@@ -163,12 +183,18 @@ const pageDescription = sharedMoment
   ? sharedHeadline
     ? sharedHeadline.rest ? truncateAtSentence(sharedHeadline.rest, 100) : getMomentDateLabel(sharedMoment)
     : sharedMoment.media.length ? `${sharedMoment.media.length} 张照片` : undefined
-  : selectedDate ? getCalendarDayDescription(selectedMoments) : pageText.description
+  : selectedDate
+    ? selectedMoments.length
+      ? getCalendarDayDescription(selectedMoments)
+      : selectedNotionEntries[0]?.summary
+        || (selectedNotionEntries[0] && getNotionDiaryDisplayTitle(selectedNotionEntries[0]))
+        || pageText.description
+    : pageText.description
 // A shared Moment's page has its own card where the build draws them, the site's otherwise.
 const pageImage = sharedMoment
   ? MOMENT_OG_IMAGES ? `${getMomentPagePath(sharedMoment)}og.jpg` : undefined
   : (selectedDate && getDayMomentCard(selectedMoments)) ||
-    await getPageCardPath(canonicalPath ?? Astro.url.pathname)
+    await getPageCardPath(canonicalPath ?? Astro.url.pathname).catch(() => undefined)
 const closePath = getMonthPath(monthKey)
 
 function formatCompactDate(dateKey: string) {
@@ -263,6 +289,7 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
           const thumbnail = getThumbnailImage(calendarDay.thumbnail)
           const isSelected = calendarDay.dateKey === selectedDate
           const isToday = calendarDay.dateKey === today
+          const recordCount = calendarDay.moments.length + calendarDay.notionEntries.length
           const dayStatusDescription = calendarDay.chinaCalendarDay
             ? getChinaCalendarDayDescription(calendarDay.chinaCalendarDay)
             : undefined
@@ -270,7 +297,7 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
             .map(anniversary => anniversary.description)
             .join('，')
 
-          if (calendarDay.moments.length === 0) {
+          if (recordCount === 0) {
             return (
               <div class:list={['calendar-day', { 'calendar-day--today': isToday }] }>
                 <span class="calendar-day__number">{String(calendarDay.day).padStart(2, '0')}</span>
@@ -302,7 +329,7 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
               aria-current={isSelected ? 'date' : undefined}
             >
               {/* Read this in place of the visible day cell, whose parts only make sense laid out. */}
-              <span class="sr-only">{`${calendarDay.dateKey}，${calendarDay.moments.length} 条记录${anniversaryDescription ? `，${anniversaryDescription}` : ''}${dayStatusDescription ? `，${dayStatusDescription}` : ''}`}</span>
+              <span class="sr-only">{`${calendarDay.dateKey}，${recordCount} 条记录${anniversaryDescription ? `，${anniversaryDescription}` : ''}${dayStatusDescription ? `，${dayStatusDescription}` : ''}`}</span>
               {thumbnail && (
                 <picture class="calendar-day__picture">
                   <source media={`not all and ${CALENDAR_DESKTOP_MEDIA}`} srcset={BLANK_IMAGE} />
@@ -341,7 +368,7 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
               {
                 thumbnail
                   ? calendarDay.mediaCount > 1 && <span aria-hidden="true" class="calendar-day__count">+{calendarDay.mediaCount - 1}</span>
-                  : <span aria-hidden="true" class="calendar-day__activity"><span class="calendar-day__dot" aria-hidden="true" />{calendarDay.moments.length}</span>
+                  : <span aria-hidden="true" class="calendar-day__activity"><span class="calendar-day__dot" aria-hidden="true" />{recordCount}</span>
               }
             </a>
           )
@@ -389,7 +416,9 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
               )
             }
             {
-              selectedMoments.map(moment => <MomentEntry moment={moment} shared={moment.id === sharedMoment?.id} showTrip={!selectedTrip} />)
+              selectedTimeline.map(item => item.kind === 'moment'
+                ? <MomentEntry moment={item.value} shared={item.value.id === sharedMoment?.id} showTrip={!selectedTrip} />
+                : <NotionDiaryRecord entry={item.value} variant="calendar" />)
             }
           </div>
 

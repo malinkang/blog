@@ -1,8 +1,8 @@
 ---
 import CalendarView from '@/components/CalendarView.astro'
-import { getArchiveMonthKeys, getMoments, getMonthPath } from '@/moments'
+import { getCalendarMonthKeys, getMoments, getMonthPath } from '@/moments'
 
-const months = getArchiveMonthKeys(await getMoments())
+const months = getCalendarMonthKeys(await getMoments())
 const latestMonth = months.at(-1)
 
 if (!latestMonth) {

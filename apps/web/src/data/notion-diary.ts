@@ -17,6 +17,7 @@ export type NotionDiaryEntry = {
   date: string
   timestamp: string
   endTimestamp?: string
+  durationSeconds?: number
   title: string
   summary?: string
   tags: string[]
@@ -105,4 +106,12 @@ export function formatNotionDiaryDate(value: string) {
     day: 'numeric',
     timeZone: 'Asia/Shanghai',
   }).format(date)
+}
+
+export function getNotionDiaryDisplayTitle(
+  entry: Pick<NotionDiaryEntry, 'card' | 'title' | 'type'>,
+) {
+  const title = entry.card?.title || entry.title
+  if (entry.type !== 'reading-log') return title
+  return title.replace(/^阅读记录\s*·\s*/, '').trim() || '阅读记录'
 }
