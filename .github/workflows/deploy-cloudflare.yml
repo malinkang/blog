@@ -40,6 +40,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build site
+        env:
+          VITE_MAPBOX_TOKEN: ${{ secrets.VITE_MAPBOX_TOKEN }}
+          MAPBOX_STATIC_TOKEN: ${{ secrets.MAPBOX_STATIC_TOKEN }}
         run: pnpm run build
 
       - name: Validate Cloudflare credentials
