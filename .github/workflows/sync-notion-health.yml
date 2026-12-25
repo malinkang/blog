@@ -1,0 +1,22 @@
+name: Sync Notion Health
+
+on:
+  schedule:
+    - cron: '30 19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: notion-diary-sync-health
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    uses: ./.github/workflows/sync-notion-source.yml
+    with:
+      source: health
+    secrets:
+      NOTION_TOKEN_MAIN: ${{ secrets.NOTION_TOKEN_HEALTH }}

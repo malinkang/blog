@@ -149,6 +149,14 @@ const propertyAliases = {
   url: ['链接', '网址', '豆瓣', 'url', 'link'],
   doubanUrl: ['豆瓣链接', '豆瓣读书', '豆瓣电影', '豆瓣', 'douban'],
   wereadUrl: ['微信读书链接', '微信读书', 'weread', 'we-read'],
+  project: ['Project', '项目'],
+  client: ['Client', '客户'],
+  togglTags: ['标签', 'Tag', 'Tags'],
+  bookshelf: ['书架', '书籍', 'Book', 'Bookshelf'],
+  duration: ['时长', 'Duration'],
+  readCount: ['格式化已读数', '已读数', 'Read Count'],
+  highlightCount: ['格式化划线数', '划线数', 'Highlight Count'],
+  noteCount: ['格式化笔记数', '笔记数', 'Note Count'],
   status: ['状态', '观看状态', '阅读状态', 'status'],
   rating: ['豆瓣评分', '我的评分', '评分', '星级', 'rating'],
   year: ['上映年份', '年份', '出版年份', 'year'],
@@ -309,11 +317,9 @@ function propertyValues(property) {
     case 'files':
       return (property.files ?? []).flatMap((file) => (fileUrl(file) ? [fileUrl(file)] : []))
     case 'formula':
-      return propertyValues(
-        property.formula
-          ? { type: property.formula.type, [property.formula.type]: property.formula }
-          : undefined,
-      )
+      return propertyValues(property.formula)
+    case 'string':
+      return property.string ? [property.string] : []
     default:
       return []
   }
@@ -387,12 +393,19 @@ function relationRecord(page) {
   const neteaseUrl = firstUrl(properties, propertyAliases.artistNeteaseUrl)
   const url = firstUrl(properties, propertyAliases.url)
   const doubanUrl = firstUrl(properties, propertyAliases.doubanUrl)
+  const wereadUrl =
+    firstUrl(properties, propertyAliases.wereadUrl) ??
+    (url && /weread\.qq\.com/i.test(url) ? url : undefined)
+  const cover = pageCover(page, properties)
   return {
+    id: page.id,
     name,
     ...(appleUrl ? { appleUrl } : {}),
     ...(neteaseUrl ? { neteaseUrl } : {}),
     ...(url ? { url } : {}),
     ...(doubanUrl ? { doubanUrl } : {}),
+    ...(wereadUrl ? { wereadUrl } : {}),
+    ...(cover ? { cover } : {}),
   }
 }
 
@@ -540,6 +553,133 @@ function propertyNumber(property) {
   return Number.isFinite(parsed) ? parsed : undefined
 }
 
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${Math.round(seconds)} 秒`
+  const totalMinutes = Math.round(seconds / 60)
+  if (totalMinutes < 60) return `${totalMinutes} 分钟`
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  return minutes > 0 ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`
+}
+
+function parseCount(value) {
+  const match = String(value ?? '').match(/\d+/)
+  return match ? Number.parseInt(match[0], 10) : 0
+}
+
+function relationCount(properties, aliases) {
+  const property = findProperty(properties, aliases)
+  return property?.type === 'relation' ? (property.relation?.length ?? 0) : 0
+}
+
+function formatClock(value, timezone) {
+  const date = new Date(value)
+  if (Number.isNaN(date.valueOf())) return ''
+  return new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: timezone,
+  }).format(date)
+}
+
+function formatTimeRange(startValue, endValue, timezone) {
+  const startClock = formatClock(startValue, timezone)
+  const endClock = formatClock(endValue, timezone)
+  if (!startClock) return ''
+  if (!endClock) return startClock
+  const startDate = dateParts(startValue, timezone).date
+  const endDate = dateParts(endValue, timezone).date
+  return `${startClock}–${endDate && startDate && endDate !== startDate ? '次日' : ''}${endClock}`
+}
+
+async function activityEntry(page, source, database, timezone, token) {
+  const properties = page.properties
+  const isReading = database.type === 'reading-log'
+  const range = properties[isReading ? '日期' : '时间']?.date
+  if (!range?.start) return
+  const start = dateParts(range.start, timezone)
+  const durationSeconds = propertyNumber(findProperty(properties, propertyAliases.duration)) ?? 0
+  const related = (aliases) => relationRecords(token, findProperty(properties, aliases))
+  const entry = {
+    id: `${source.id}:${page.id}`,
+    source: source.id,
+    type: database.type,
+    notionPageId: page.id,
+    notionDataSourceId: database.dataSourceId,
+    date: start.date,
+    timestamp: start.timestamp,
+    durationSeconds,
+    url: page.url,
+    links: { notion: page.url },
+  }
+  if (isReading) {
+    const highlights =
+      relationCount(properties, ['划线']) ||
+      parseCount(firstValue(properties, propertyAliases.highlightCount))
+    const notes =
+      relationCount(properties, ['笔记']) ||
+      parseCount(firstValue(properties, propertyAliases.noteCount))
+    const count = parseCount(firstValue(properties, propertyAliases.readCount))
+    if (durationSeconds <= 0 && !highlights && !notes && !count) return
+    const books = await related(propertyAliases.bookshelf)
+    const book = books[0]
+    const title = book ? `阅读记录 · ${book.name}` : '阅读记录'
+    return {
+      ...entry,
+      title,
+      timestamp: `${start.date}T23:00:00+08:00`,
+      tags: ['阅读'],
+      links: { ...entry.links, weread: book?.wereadUrl, douban: book?.doubanUrl },
+      __coverPromise: book?.cover ? cachedCover(book.cover, source.id, book.id) : undefined,
+      card: {
+        title,
+        category: '读书',
+        url: page.url,
+        subtitle: durationSeconds > 0 ? `阅读 ${formatDuration(durationSeconds)}` : undefined,
+        extra: [
+          count && `${count} 本`,
+          highlights && `划线 ${highlights} 条`,
+          notes && `笔记 ${notes} 条`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        description: books
+          .slice(1)
+          .map((item) => `《${item.name}》`)
+          .join('、'),
+      },
+    }
+  }
+  const title = String(firstValue(properties, propertyAliases.title) ?? '').trim()
+  const note = String(firstValue(properties, ['备注']) ?? '').trim()
+  if (durationSeconds <= 0 || [title, note].includes('自动同步')) return
+  const [projects, clients, labels] = await Promise.all(
+    [propertyAliases.project, propertyAliases.client, propertyAliases.togglTags].map(related),
+  )
+  const subtitle = [...projects, ...clients].map((item) => item.name).join(' · ')
+  const tags = [...new Set(['时间', ...[...projects, ...labels].map((item) => item.name)])]
+  const displayTitle = title || subtitle || '时间记录'
+  return {
+    ...entry,
+    title: displayTitle,
+    tags,
+    endTimestamp: range.end ?? undefined,
+    card: {
+      title: displayTitle,
+      category: '时间',
+      url: page.url,
+      subtitle: displayTitle === subtitle ? undefined : subtitle,
+      extra: [
+        formatTimeRange(range.start, range.end, timezone),
+        formatDuration(durationSeconds),
+      ].join(' · '),
+      description: labels.map((item) => item.name).join(' · '),
+    },
+  }
+}
+
 async function toEntry(page, source, database, timezone, cachedCover, token) {
   const properties = page.properties ?? {}
   const title = String(firstValue(properties, propertyAliases.title) ?? page.id ?? database.id)
@@ -579,16 +719,17 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
   const audioUrl = stableAudioUrl(firstValue(properties, propertyAliases.audio))
   const lyricsUrl =
     String(
-      firstValue(
-        properties,
-        isPodcast ? propertyAliases.transcript : propertyAliases.lyrics,
-      ) ?? '',
+      firstValue(properties, isPodcast ? propertyAliases.transcript : propertyAliases.lyrics) ?? '',
     ).trim() || undefined
   const artistProperty = findProperty(properties, propertyAliases.artist)
   const artistValues = propertyValues(artistProperty)
   const artists =
     artistProperty?.type === 'relation'
-      ? await relationRecords(token, artistProperty)
+      ? (await relationRecords(token, artistProperty)).map(({ name, appleUrl, neteaseUrl }) => ({
+          name,
+          appleUrl,
+          neteaseUrl,
+        }))
       : artistValues.map((name) => ({ name: String(name).trim() })).filter(({ name }) => name)
   const artist = artists.map(({ name }) => name).join('、')
   const podcastProperty = findProperty(properties, propertyAliases.podcast)
@@ -598,8 +739,10 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
       : []
   const podcastRecord = podcastRecords[0]
   const podcastName = podcastRecord?.name
-  const podcastUrl = isPodcast ? (firstUrl(properties, ['链接', 'url', 'link']) ?? podcastRecord?.url) : undefined
-  const audioArtist = isPodcast ? (podcastName || '播客') : (artist || '未知歌手')
+  const podcastUrl = isPodcast
+    ? (firstUrl(properties, ['链接', 'url', 'link']) ?? podcastRecord?.url)
+    : undefined
+  const audioArtist = isPodcast ? podcastName || '播客' : artist || '未知歌手'
   const latitude = propertyNumber(findProperty(properties, propertyAliases.latitude))
   const longitude = propertyNumber(findProperty(properties, propertyAliases.longitude))
   const gpxUrl = String(firstValue(properties, propertyAliases.gpx) ?? '').trim() || undefined
@@ -629,11 +772,7 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
           ...(summary ? { description: summary } : {}),
           ...(cover ? { cover } : {}),
           ...(status ? { status } : {}),
-          ...(isDoubanMedia
-            ? { category: mediaCategory }
-            : category
-              ? { category }
-              : {}),
+          ...(isDoubanMedia ? { category: mediaCategory } : category ? { category } : {}),
           ...(rating !== undefined ? { rating } : {}),
           ...(year || country ? { extra: [year, country].filter(Boolean).join(' · ') } : {}),
           ...(sourceUrl ? { url: sourceUrl } : {}),
@@ -1146,14 +1285,16 @@ for (const source of config.sources) {
     const relatedPreloadPromise =
       source.relatedDatabases?.length && selectedDatabases.length > 0
         ? preloadRelatedRecords(token, source).catch((error) => {
-            console.warn(
-              `[notion] ${source.id} 关联标题预加载失败，回退逐条读取：${error.message}`,
-            )
+            console.warn(`[notion] ${source.id} 关联标题预加载失败，回退逐条读取：${error.message}`)
             return 0
           })
         : Promise.resolve(0)
     const loadDatabase = async (database, remaining) => {
       const fetchedPages = await queryDatabase(token, database, remaining)
+      if (database.id === 'bookshelf') {
+        for (const page of fetchedPages)
+          relationRecordPromises.set(page.id, Promise.resolve(relationRecord(page)))
+      }
       await relatedPreloadPromise
       const pages =
         source.id === 'douban' ? dedupeDoubanPages(fetchedPages, source, database) : fetchedPages
@@ -1164,6 +1305,9 @@ for (const source of config.sources) {
       }
       const pageEntries = await mapWithConcurrency(pages, pageConcurrency, async (page) => {
         if (source.id === 'music' && !hasMusicAssets(page)) return undefined
+        if (database.type === 'reading-log' || source.id === 'toggl') {
+          return activityEntry(page, source, database, config.timezone, token)
+        }
         const rawEntry = await toEntry(
           page,
           source,
@@ -1204,7 +1348,7 @@ for (const source of config.sources) {
     } else if (selectedDatabases.length > 0) {
       const databaseEntries = await mapWithConcurrency(
         selectedDatabases,
-        selectedDatabases.length,
+        source.id === 'weread' ? 1 : selectedDatabases.length,
         (database) => loadDatabase(database, 0),
       )
       sourceEntries = databaseEntries.flat()

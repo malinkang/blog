@@ -1,0 +1,913 @@
+---
+import HealthIcon from '@/components/HealthIcon.astro'
+import SitePage from '@/components/SitePage.astro'
+import Layout from '@/layouts/Layout.astro'
+import {
+  WORKOUT_KINDS,
+  WORKOUT_KIND_LABELS,
+  formatClock,
+  formatWeight,
+  formatDistance,
+  formatHealthDate,
+  formatPace,
+  formatSleepDuration,
+  formatWorkoutDuration,
+  getHealthYears,
+  getHealthRecords,
+  type HealthCategory,
+  groupByMonth,
+  readNotionHealth,
+  sleepEfficiency,
+  summarizeSleep,
+  summarizeWorkouts,
+  type HealthSleep,
+  type HealthWorkout,
+  type WorkoutKind,
+} from '@/data/notion-health'
+
+interface Props {
+  category: HealthCategory
+  selectedYear: string | null
+}
+
+const { category, selectedYear } = Astro.props
+const isSleep = category === 'sleep'
+const isWeight = category === 'weight'
+const title = { sleep: '睡眠', workout: '运动', weight: '体重' }[category]
+const basePath = `/health/${category}/`
+const snapshot = readNotionHealth()
+const records = getHealthRecords(snapshot, category)
+const years = getHealthYears(snapshot, category)
+const latestYear = years[0] ?? null
+const isAll = selectedYear === null
+const inYear = (record: { date: string }) => selectedYear === null || record.date.startsWith(selectedYear)
+const workouts = category === 'workout' ? snapshot.workouts.filter(inYear) : []
+const sleep = isSleep ? snapshot.sleep.filter(inYear) : []
+const weights = isWeight ? snapshot.weight.filter(inYear) : []
+const latest = weights[0]
+const workoutSummary = summarizeWorkouts(workouts)
+const sleepSummary = summarizeSleep(sleep)
+const scopeLabel = isAll ? '全部年份' : `${selectedYear} 年`
+const pageDescription = isWeight ? `${scopeLabel} · 称重 ${weights.length} 次` : isSleep
+  ? `${scopeLabel} · 睡眠 ${sleepSummary.nights} 晚`
+  : `${scopeLabel} · 运动 ${workoutSummary.count} 次`
+const yearLinks = [
+  {
+    label: '全部',
+    href: `${basePath}all/`,
+    current: isAll,
+    count: records.length,
+  },
+  ...years.map((year) => ({
+    label: year,
+    href: year === latestYear ? basePath : `${basePath}${year}/`,
+    current: selectedYear === year,
+    count: records.filter((record) =>
+      record.date.startsWith(year),
+    ).length,
+  })),
+]
+const kindOptions = [
+  { value: '', label: '全部', count: workoutSummary.count },
+  ...WORKOUT_KINDS.map((kind) => ({
+    ...kind,
+    count: workoutSummary.kinds[kind.value],
+  })),
+]
+const workoutGroups = groupByMonth(workouts).map((group) => ({
+  ...group,
+  summary: summarizeWorkouts(group.entries),
+}))
+const sleepGroups = groupByMonth(sleep).map((group) => ({
+  ...group,
+  summary: summarizeSleep(group.entries),
+}))
+
+function kindIcon(kind: WorkoutKind) {
+  return kind
+}
+
+function workoutMeta(workout: HealthWorkout) {
+  const items: Array<{ label: string; value: string; icon?: string }> = []
+  if (workout.durationSeconds) {
+    items.push({ label: '时长', value: formatWorkoutDuration(workout.durationSeconds) })
+  }
+  if (workout.distanceMeters && workout.distanceMeters > 0) {
+    items.push({ label: '距离', value: formatDistance(workout.distanceMeters) })
+  }
+  if (workout.averagePaceSeconds && workout.distanceMeters && workout.distanceMeters > 0) {
+    items.push({ label: '配速', value: `${formatPace(workout.averagePaceSeconds)}/公里` })
+  }
+  if (workout.averageHeartRate) {
+    items.push({ label: '心率', value: `${workout.averageHeartRate} bpm` })
+  }
+  if (workout.calories) {
+    items.push({ label: '消耗', value: `${workout.calories} 千卡` })
+  }
+  return items
+}
+
+function sleepStages(night: HealthSleep) {
+  return [
+    { key: 'deep', label: '深睡', value: night.deepRatio, className: 'is-deep' },
+    { key: 'light', label: '浅睡', value: night.lightRatio, className: 'is-light' },
+    { key: 'rem', label: '快速眼动', value: night.remRatio, className: 'is-rem' },
+    { key: 'awake', label: '清醒', value: night.awakeRatio, className: 'is-awake' },
+  ].filter((stage) => stage.value !== undefined && stage.value > 0)
+}
+
+function sleepStageLabel(night: HealthSleep) {
+  return sleepStages(night)
+    .map((stage) => `${stage.label} ${Math.round((stage.value ?? 0) * 100)}%`)
+    .join('，')
+}
+
+function sleepRange(night: HealthSleep) {
+  const start = formatClock(night.start)
+  const end = formatClock(night.end)
+  return start && end ? `${start} → ${end}` : night.title
+}
+---
+
+<Layout title={`${title} · Malinkang`} description={pageDescription}>
+  <SitePage title={title} description={pageDescription}>
+    <div class="health-page" data-health>
+      <nav class="sb-yearnav health-yearnav" aria-label="按年份筛选健康记录">
+        {
+          yearLinks.map((link) => (
+            <a
+              href={link.href}
+              data-health-year
+              aria-current={link.current ? 'page' : undefined}
+              class:list={{ 'is-current': link.current }}
+            >
+              {link.label}
+              <span>{link.count.toLocaleString('zh-CN')}</span>
+            </a>
+          ))
+        }
+      </nav>
+
+      {isWeight ? <div class="health-summary">
+        <span class="health-summary__head">
+          <span class="health-summary__icon"><HealthIcon name="weight" /></span>
+          <span class="health-summary__label">最近一次称重</span>
+          <span class="health-summary__count">{weights.length} 次</span>
+        </span>
+        <span class="health-summary__primary">{latest ? formatWeight(latest) : '暂无记录'}</span>
+        {latest && <span class="health-summary__sub">{latest.date} · {formatClock(latest.start)}</span>}
+      </div> : !isSleep ? <div class="health-summary">
+          <span class="health-summary__head">
+            <span class="health-summary__icon"><HealthIcon name="running" /></span>
+            <span class="health-summary__label">运动</span>
+            <span class="health-summary__count">{workoutSummary.count} 次</span>
+          </span>
+          <span class="health-summary__primary">
+            {formatWorkoutDuration(workoutSummary.durationSeconds) || '暂无记录'}
+          </span>
+          <span class="health-summary__sub">
+            {workoutSummary.distanceMeters > 0
+              ? `累计 ${formatDistance(workoutSummary.distanceMeters, true)}`
+              : '累计运动时长'}
+          </span>
+          <span class="health-summary__meta">
+            跑步 {workoutSummary.kinds.running} · 步行 {workoutSummary.kinds.walking} · 骑行{' '}
+            {workoutSummary.kinds.cycling}
+            {workoutSummary.kinds.other > 0 ? ` · 其他 ${workoutSummary.kinds.other}` : ''}
+          </span>
+      </div> : <div class="health-summary">
+          <span class="health-summary__head">
+            <span class="health-summary__icon"><HealthIcon name="sleep" /></span>
+            <span class="health-summary__label">睡眠</span>
+            <span class="health-summary__count">{sleepSummary.nights} 晚</span>
+          </span>
+          <span class="health-summary__primary">
+            {formatSleepDuration(sleepSummary.averageSleepMinutes) || '暂无记录'}
+          </span>
+          <span class="health-summary__sub">
+            {sleepSummary.averageSleepClock && sleepSummary.averageWakeClock
+              ? `${sleepSummary.averageSleepClock} – ${sleepSummary.averageWakeClock}`
+              : '平均睡眠时间'}
+          </span>
+          <span class="health-summary__meta">
+            {sleepSummary.averageEfficiency
+              ? `平均睡眠效率 ${sleepSummary.averageEfficiency}%`
+              : ''}
+          </span>
+      </div>}
+
+      {isWeight ? <section class="health-panel" data-health-panel="weight">
+        {groupByMonth(weights).map(group => (
+          <section class="health-month">
+            <header class="health-month__head">
+              <h2 class="health-month__title">{isAll ? group.key : group.label}</h2>
+              <p class="health-month__summary">{group.entries.length} 次</p>
+            </header>
+            <ol class="health-rows">
+              {group.entries.map(record => {
+                const date = formatHealthDate(record.date)
+                return <li class="health-row">
+                  <time class="health-date" datetime={record.start}>
+                    <span class="health-date__day">{date.day}</span>
+                    <span class="health-date__meta">{date.meta}</span>
+                  </time>
+                  <span class="health-row__icon"><HealthIcon name="weight" /></span>
+                  <div class="health-row__body">
+                    <h3 class="health-row__title"><a href={record.notionUrl} target="_blank" rel="noopener noreferrer">{formatWeight(record)}</a></h3>
+                    <span class="health-row__time">{formatClock(record.start)}</span>
+                  </div>
+                </li>
+              })}
+            </ol>
+          </section>
+        ))}
+      </section> : !isSleep ? <section class="health-panel" data-health-panel="workout">
+        <div class="sb-catfilter health-kindfilter" role="group" aria-label="按运动类型筛选">
+          {
+            kindOptions.map((kind) => (
+              <button
+                type="button"
+                data-health-kind={kind.value}
+                aria-pressed={kind.value === '' ? 'true' : 'false'}
+              >
+                {kind.label}
+                <span data-full={kind.count}>{kind.count}</span>
+              </button>
+            ))
+          }
+        </div>
+
+        {
+          workoutGroups.length > 0 ? (
+            <div class="health-months">
+              {workoutGroups.map((group) => (
+                <section class="health-month" data-health-month>
+                  <header class="health-month__head">
+                    <h2 class="health-month__title">{isAll ? group.key : group.label}</h2>
+                    <p class="health-month__summary">
+                      {group.summary.count} 次 · {formatWorkoutDuration(group.summary.durationSeconds)}
+                      {group.summary.distanceMeters > 0
+                        ? ` · ${formatDistance(group.summary.distanceMeters, true)}`
+                        : ''}
+                    </p>
+                  </header>
+                  <ol class="health-rows">
+                    {group.entries.map((workout) => {
+                      const date = formatHealthDate(workout.date)
+                      const meta = workoutMeta(workout)
+                      return (
+                        <li class="health-row" data-workout-kind={workout.kind}>
+                          <time class="health-date" datetime={workout.date}>
+                            <span class="health-date__day">{date.day}</span>
+                            <span class="health-date__meta">{date.meta}</span>
+                          </time>
+                          <span class:list={['health-row__icon', `health-row__icon--${workout.kind}`]}>
+                            <HealthIcon name={kindIcon(workout.kind)} />
+                          </span>
+                          <div class="health-row__body">
+                            <div class="health-row__titleline">
+                              <h3 class="health-row__title">
+                                <a
+                                  href={workout.notionUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {workout.title}
+                                </a>
+                              </h3>
+                              <span class="health-kind">
+                                {WORKOUT_KIND_LABELS[workout.kind]}
+                              </span>
+                              {workout.start && (
+                                <time class="health-row__time" datetime={workout.start}>
+                                  {formatClock(workout.start)}
+                                </time>
+                              )}
+                            </div>
+                            {meta.length > 0 && (
+                              <dl class="health-metrics">
+                                {meta.map((item) => (
+                                  <div class="health-metric">
+                                    <dt>{item.label}</dt>
+                                    <dd>{item.value}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
+                          </div>
+                          <a
+                            class="health-row__open"
+                            href={workout.notionUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`在 Notion 中查看 ${workout.title}`}
+                          >
+                            <HealthIcon name="external" />
+                          </a>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <p class="health-empty">这个年份还没有运动记录。</p>
+          )
+        }
+        {workoutGroups.length > 0 && <p class="health-empty" data-health-empty hidden>没有符合条件的运动记录。</p>}
+      </section> : <section class="health-panel" data-health-panel="sleep">
+        {
+          sleepGroups.length > 0 ? (
+            <div class="health-months">
+              {sleepGroups.map((group) => (
+                <section class="health-month">
+                  <header class="health-month__head">
+                    <h2 class="health-month__title">{isAll ? group.key : group.label}</h2>
+                    <p class="health-month__summary">
+                      {group.summary.nights} 晚 · 平均 {formatSleepDuration(group.summary.averageSleepMinutes)}
+                      {group.summary.averageEfficiency
+                        ? ` · 效率 ${group.summary.averageEfficiency}%`
+                        : ''}
+                    </p>
+                  </header>
+                  <ol class="health-rows">
+                    {group.entries.map((night) => {
+                      const date = formatHealthDate(night.date)
+                      const stages = sleepStages(night)
+                      const efficiency = sleepEfficiency(night)
+                      return (
+                        <li class="health-row health-row--sleep">
+                          <time class="health-date" datetime={night.date}>
+                            <span class="health-date__day">{date.day}</span>
+                            <span class="health-date__meta">{date.meta}</span>
+                          </time>
+                          <span class="health-row__icon health-row__icon--sleep">
+                            <HealthIcon name="sleep" />
+                          </span>
+                          <div class="health-row__body">
+                            <div class="health-row__titleline">
+                              <h3 class="health-row__title">
+                                <a
+                                  href={night.notionUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {sleepRange(night)}
+                                </a>
+                              </h3>
+                              {night.sleepMinutes && (
+                                <span class="health-sleep-total">
+                                  {formatSleepDuration(night.sleepMinutes)}
+                                </span>
+                              )}
+                              {efficiency && (
+                                <span class="health-sleep-efficiency">效率 {efficiency}%</span>
+                              )}
+                            </div>
+                            <p class="health-sleep-meta">
+                              {night.bedMinutes && efficiency !== undefined && (
+                                <span>卧床 {formatSleepDuration(night.bedMinutes)}</span>
+                              )}
+                              {night.awakeCount !== undefined && (
+                                <span>清醒 {night.awakeCount} 次</span>
+                              )}
+                            </p>
+                            {stages.length > 0 && (
+                              <>
+                                <div
+                                  class="health-stagebar"
+                                  role="img"
+                                  aria-label={sleepStageLabel(night)}
+                                >
+                                  {stages.map((stage) => (
+                                    <span
+                                      class={stage.className}
+                                      style={`flex-grow:${stage.value}`}
+                                    ></span>
+                                  ))}
+                                </div>
+                                <div class="health-stagelegend" aria-hidden="true">
+                                  {stages.map((stage) => (
+                                    <span>
+                                      <i class={stage.className}></i>
+                                      {stage.label} {Math.round((stage.value ?? 0) * 100)}%
+                                    </span>
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                          <a
+                            class="health-row__open"
+                            href={night.notionUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`在 Notion 中查看 ${night.date} 的睡眠记录`}
+                          >
+                            <HealthIcon name="external" />
+                          </a>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <p class="health-empty">这个年份还没有睡眠记录。</p>
+          )
+        }
+      </section>}
+    </div>
+  </SitePage>
+</Layout>
+
+<script is:inline>
+  (() => {
+    const bootKey = '__shirebookHealthBooted'
+    const cleanupKey = '__shirebookHealthCleanup'
+    if (window[bootKey]) return
+    window[bootKey] = true
+
+    const initializeHealth = () => {
+      window[cleanupKey]?.()
+
+      const root = document.querySelector('[data-health]')
+      if (!root) return
+
+      const controller = new AbortController()
+      if (!root.querySelector('[data-health-panel="workout"]')) return
+      const kindButtons = [...root.querySelectorAll('[data-health-kind]')]
+      const workoutRows = [...root.querySelectorAll('[data-workout-kind]')]
+      const workoutMonths = [...root.querySelectorAll('[data-health-month]')]
+      const empty = root.querySelector('[data-health-empty]')
+      const yearLinks = [...root.querySelectorAll('[data-health-year]')]
+      const state = { kind: '' }
+
+      const syncUrl = (replace = true) => {
+        if (!replace) return
+        const url = new URL(window.location.href)
+        if (state.kind) url.searchParams.set('kind', state.kind)
+        else url.searchParams.delete('kind')
+        history.replaceState(null, '', url)
+      }
+
+      const updateYearLinks = () => {
+        yearLinks.forEach((link) => {
+          const url = new URL(link.getAttribute('href') ?? '/health/', window.location.origin)
+          if (state.kind) url.searchParams.set('kind', state.kind)
+          else url.searchParams.delete('kind')
+          link.setAttribute('href', `${url.pathname}${url.search}`)
+        })
+      }
+
+      const applyKind = (replace = true) => {
+        kindButtons.forEach((button) => {
+          button.setAttribute('aria-pressed', String((button.dataset.healthKind ?? '') === state.kind))
+        })
+        workoutRows.forEach((row) => {
+          row.hidden = Boolean(state.kind) && (row.dataset.workoutKind ?? '') !== state.kind
+        })
+        workoutMonths.forEach((month) => {
+          month.hidden = ![...month.querySelectorAll('[data-workout-kind]')].some(
+            (row) => !row.hidden,
+          )
+        })
+        if (empty) empty.hidden = workoutRows.some((row) => !row.hidden)
+        syncUrl(replace)
+        updateYearLinks()
+      }
+
+      kindButtons.forEach((button) => {
+        button.addEventListener(
+          'click',
+          () => {
+            state.kind = button.dataset.healthKind ?? ''
+            applyKind()
+          },
+          { signal: controller.signal },
+        )
+      })
+
+      const query = new URLSearchParams(window.location.search)
+      const requestedKind = query.get('kind') ?? ''
+      state.kind = kindButtons.some((button) => button.dataset.healthKind === requestedKind)
+        ? requestedKind
+        : ''
+      applyKind(false)
+
+      window[cleanupKey] = () => {
+        controller.abort()
+        if (window[cleanupKey]) delete window[cleanupKey]
+      }
+    }
+
+    document.addEventListener('astro:page-load', initializeHealth)
+    initializeHealth()
+  })()
+</script>
+
+<style>
+  .health-page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding-bottom: 40px;
+  }
+
+  .health-yearnav {
+    margin-top: 0;
+  }
+
+  .health-summary {
+    margin-top: 28px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-height: 172px;
+    padding: 18px 20px;
+    border: 1px solid var(--sb-line);
+    border-radius: 12px;
+    background: var(--sb-surface);
+    box-shadow: var(--sb-shadow);
+    color: var(--sb-ink);
+    text-align: left;
+  }
+
+  .health-summary__head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .health-summary__icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--sb-line);
+    border-radius: 50%;
+    background: var(--sb-soft);
+    color: var(--sb-accent-ink);
+    font-size: 19px;
+  }
+
+  .health-summary__label {
+    font-family: var(--sb-serif);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--sb-strong);
+  }
+
+  .health-summary__count {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: var(--sb-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-summary__primary {
+    margin-top: 8px;
+    font-family: var(--sb-serif);
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--sb-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-summary__sub {
+    font-size: 13px;
+    color: var(--sb-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-summary__meta {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--sb-line);
+    font-size: 12px;
+    color: var(--sb-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-panel {
+    margin-top: 30px;
+    outline: none;
+  }
+
+  .health-kindfilter {
+    margin-top: 0;
+    margin-bottom: 8px;
+  }
+
+  .health-month {
+    margin-top: 34px;
+  }
+
+  .health-month__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--sb-line);
+  }
+
+  .health-month__title {
+    margin: 0;
+    font-family: var(--sb-serif);
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--sb-strong);
+  }
+
+  .health-month__summary {
+    margin: 0;
+    color: var(--sb-faint);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .health-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .health-row[hidden] { display: none; }
+
+  .health-row {
+    display: grid;
+    grid-template-columns: 54px 38px minmax(0, 1fr) 30px;
+    gap: 14px;
+    align-items: start;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--sb-line);
+  }
+
+  .health-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding-top: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-date__day {
+    font-family: var(--sb-serif);
+    font-size: 25px;
+    line-height: 1.1;
+    color: var(--sb-strong);
+  }
+
+  .health-date__meta {
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--sb-faint);
+    white-space: nowrap;
+  }
+
+  .health-row__icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--sb-line);
+    border-radius: 50%;
+    background: var(--sb-soft);
+    color: var(--sb-accent-ink);
+    font-size: 19px;
+  }
+
+  .health-row__icon--sleep {
+    color: var(--sb-ink2);
+  }
+
+  .health-row__body {
+    min-width: 0;
+  }
+
+  .health-row__titleline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  .health-row__title {
+    margin: 0;
+    font-family: var(--sb-serif);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--sb-ink);
+  }
+
+  .health-row__title a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .health-row__title a:hover {
+    color: var(--sb-accent-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+
+  .health-kind {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 1px 8px;
+    border: 1px solid var(--sb-line);
+    border-radius: 999px;
+    background: var(--sb-surface);
+    color: var(--sb-muted);
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+
+  .health-row__time {
+    margin-left: auto;
+    color: var(--sb-faint);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 18px;
+    margin: 7px 0 0;
+  }
+
+  .health-metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--sb-ink2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-metric dt {
+    color: var(--sb-faint);
+    font-size: 11.5px;
+  }
+
+  .health-metric dd {
+    margin: 0;
+  }
+
+  .health-row__open {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: var(--sb-faint);
+    font-size: 16px;
+    transition:
+      color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .health-row__open:hover {
+    background: var(--sb-soft);
+    color: var(--sb-accent-ink);
+  }
+
+  .health-sleep-total {
+    font-family: var(--sb-serif);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--sb-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-sleep-efficiency {
+    color: var(--sb-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-sleep-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 6px 0 0;
+    color: var(--sb-muted);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-stagebar {
+    display: flex;
+    width: 100%;
+    height: 8px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--sb-soft);
+    box-shadow: inset 0 0 0 1px var(--sb-line);
+  }
+
+  .health-stagebar span {
+    min-width: 2px;
+    height: 100%;
+  }
+
+  .is-deep {
+    background: #5d5a8c;
+  }
+
+  .is-light {
+    background: #b8b4d6;
+  }
+
+  .is-rem {
+    background: #8b86b8;
+  }
+
+  .is-awake {
+    background: #e1deec;
+  }
+
+  .health-stagelegend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 6px;
+    color: var(--sb-faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .health-stagelegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .health-stagelegend i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+  }
+
+  .health-empty {
+    margin: 28px 0 0;
+    color: var(--sb-faint);
+    font-size: 13px;
+  }
+
+  @media (max-width: 680px) {
+    .health-summary {
+      min-height: 150px;
+      padding: 16px 17px;
+    }
+
+    .health-summary__primary {
+      font-size: 23px;
+    }
+
+    .health-row {
+      grid-template-columns: 42px 34px minmax(0, 1fr) 26px;
+      gap: 10px;
+      padding: 15px 0;
+    }
+
+    .health-date__day {
+      font-size: 22px;
+    }
+
+    .health-row__icon {
+      width: 32px;
+      height: 32px;
+      font-size: 17px;
+    }
+
+    .health-row__time {
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .health-month__head {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .health-month__summary {
+      text-align: left;
+    }
+  }
+</style>

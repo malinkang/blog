@@ -1,15 +1,23 @@
 ---
+import HealthIcon from '@/components/HealthIcon.astro'
 import NavIcon from '@/components/NavIcon.astro'
+import { readNotionDiary } from '@/data/notion-diary'
 import { SITE_TAGLINE, SITE_TITLE } from '@/consts'
 import { getMediaCategoryPath, mediaCategories, type MediaCategory } from '@/media'
 
 type NavItem = { href: string; label: string; icon: string; match: RegExp }
 
+const latestMonth = readNotionDiary()[0]?.date.slice(0, 7).replace('-', '/')
 const extraNav: NavItem[] = [
   { href: '/friends/', label: '友链', icon: 'friends', match: /^\/friends\// },
   { href: '/about/', label: '关于', icon: 'about', match: /^\/about\// },
-  { href: '/trip/', label: '日记', icon: 'diary', match: /^\/trip\// },
+  { href: latestMonth ? `/map/${latestMonth}/` : '/trip/', label: '日记', icon: 'diary', match: /^\/(trip|map)\// },
 ]
+const healthCategories = [
+  { href: '/health/sleep/', label: '睡眠', icon: 'sleep' },
+  { href: '/health/workout/', label: '运动', icon: 'running' },
+  { href: '/health/weight/', label: '体重', icon: 'weight' },
+] as const
 const pathname = Astro.url.pathname
 const isCurrent = (item: NavItem) => item.match.test(pathname)
 const mediaCurrent = pathname.startsWith('/media/')
@@ -50,6 +58,21 @@ const mediaIcons: Record<MediaCategory, string> = {
             <a href={getMediaCategoryPath(category.value)}>
               <span class="sb-nav-ico"><NavIcon name={mediaIcons[category.value]} /></span>
               <span class="sb-nav-label">{category.label}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+      <div class:list={['sb-nav-group', { 'is-current': pathname.startsWith('/health/') }]}>
+        <button class="sb-nav-trigger" type="button" aria-expanded="false" aria-controls="sb-subnav-health">
+          <span class="sb-nav-ico"><NavIcon name="health" /></span>
+          <span class="sb-nav-label">健康</span>
+          <NavIcon name="" caret />
+        </button>
+        <div class="sb-subnav" id="sb-subnav-health">
+          {healthCategories.map(item => (
+            <a href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined}>
+              <span class="sb-nav-ico"><HealthIcon name={item.icon} /></span>
+              <span class="sb-nav-label">{item.label}</span>
             </a>
           ))}
         </div>

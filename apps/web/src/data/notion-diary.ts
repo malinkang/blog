@@ -1,4 +1,6 @@
 import notionDiaryData from '../../../../data/notion-diary.json'
+import { toHealthDiaryEntries } from '@/data/notion-health-entries'
+import { readNotionHealth } from '@/data/notion-health'
 
 export type NotionDiaryArtist = {
   name: string
@@ -52,7 +54,7 @@ export type NotionDiaryEntry = {
   }
 }
 
-export function readNotionDiary(): NotionDiaryEntry[] {
+function readStoredNotionDiary(): NotionDiaryEntry[] {
   try {
     const parsed: unknown = notionDiaryData
     if (!Array.isArray(parsed)) return []
@@ -68,6 +70,31 @@ export function readNotionDiary(): NotionDiaryEntry[] {
   } catch {
     return []
   }
+}
+
+let cachedNotionDiary: NotionDiaryEntry[] | undefined
+
+export function readNotionDiary(): NotionDiaryEntry[] {
+  cachedNotionDiary ??= [
+    ...readStoredNotionDiary(),
+    ...toHealthDiaryEntries(readNotionHealth()),
+  ].toSorted(
+    (first, second) =>
+      Date.parse(second.timestamp) - Date.parse(first.timestamp) ||
+      first.id.localeCompare(second.id),
+  )
+
+  return cachedNotionDiary
+}
+
+export function getNotionDiaryYears(entries: readonly NotionDiaryEntry[] = readNotionDiary()) {
+  return [
+    ...new Set(
+      entries
+        .map((entry) => Number.parseInt(entry.date.slice(0, 4), 10))
+        .filter((year) => Number.isInteger(year)),
+    ),
+  ].sort((first, second) => first - second)
 }
 
 export function formatNotionDiaryDate(value: string) {

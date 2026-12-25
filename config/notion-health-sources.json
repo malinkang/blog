@@ -1,0 +1,22 @@
+{
+  "timezone": "Asia/Shanghai",
+  "output": "data/notion-health.json",
+  "databases": {
+    "workouts": {
+      "databaseId": "99186019-c92c-8254-8ca5-01ea9089d2a6",
+      "dataSourceId": "21a86019-c92c-837a-a95c-87b708d1c471"
+    },
+    "workoutTypes": {
+      "databaseId": "c2086019-c92c-8310-8c70-0191c6e25894",
+      "dataSourceId": "7e286019-c92c-8379-be88-07fd0d09c70a"
+    },
+    "weight": {
+      "databaseId": "e9986019-c92c-82f9-87cc-81eed339f7a6",
+      "dataSourceId": "07386019-c92c-826c-8de2-87a643f81d16"
+    },
+    "sleep": {
+      "databaseId": "4eb86019-c92c-82bc-92ff-81ae69131441",
+      "dataSourceId": "37386019-c92c-8243-918f-0758b384089c"
+    }
+  }
+}

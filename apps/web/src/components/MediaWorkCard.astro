@@ -1,0 +1,513 @@
+---
+import MediaSourceIcon from '@/components/MediaSourceIcon.astro'
+import { type NotionDiaryArtist, type NotionDiaryEntry } from '@/data/notion-diary'
+import type { MediaCategory } from '@/media'
+
+interface Props {
+  entry: NotionDiaryEntry
+  category: MediaCategory | 'tv'
+  headingLevel?: 2 | 3
+}
+
+const { entry, category, headingLevel = 2 } = Astro.props
+const HeadingTag = headingLevel === 2 ? 'h2' : 'h3'
+const isMusic = category === 'music'
+const isPodcast = category === 'podcast'
+const isReading = category === 'reading'
+const isVideo = category === 'movie' || category === 'tv'
+const track = entry.audio?.tracks?.[0]
+const hasAudio = Boolean(track?.url)
+
+function entryTitle(entry: NotionDiaryEntry) {
+  return entry.card?.title || entry.title
+}
+
+function entryHref(entry: NotionDiaryEntry) {
+  return entry.card?.url || entry.url
+}
+
+function doubanHref(entry: NotionDiaryEntry) {
+  return entry.links?.douban || [entry.card?.url, entry.url].find(url => /douban\.com\//.test(url ?? ''))
+}
+
+function wereadHref(entry: NotionDiaryEntry) {
+  return entry.links?.weread || [entry.card?.url, entry.url].find(url => /weread\.qq\.com\//.test(url ?? ''))
+}
+
+function notionHref(entry: NotionDiaryEntry) {
+  if (entry.links?.notion) return entry.links.notion
+  const notionUrl = [entry.url, entry.card?.url].find(url => /(?:app\.)?notion\.com\//.test(url ?? ''))
+  if (notionUrl) return notionUrl
+  const pageId = entry.id.split(':').slice(1).join(':').replaceAll('-', '')
+  return pageId ? `https://www.notion.so/${pageId}` : undefined
+}
+
+function entryTitleHref(entry: NotionDiaryEntry) {
+  return isReading || isPodcast
+    ? notionHref(entry) || entryHref(entry)
+    : entryHref(entry)
+}
+
+function entryDescription(entry: NotionDiaryEntry) {
+  const description = entry.card?.description || entry.summary || ''
+  const characters = Array.from(description)
+  return characters.length > 240
+    ? `${characters.slice(0, 240).join('').trimEnd()}…`
+    : description
+}
+
+function podcastHref(entry: NotionDiaryEntry) {
+  return entry.links?.podcast || [entry.card?.url, entry.url].find(url => /xiaoyuzhoufm\.com\//.test(url ?? ''))
+}
+
+function podcastAuthorHref(entry: NotionDiaryEntry) {
+  return podcastHref(entry) || doubanHref(entry)
+}
+
+function formatDuration(value: unknown) {
+  const seconds = Number(value)
+  if (!Number.isFinite(seconds) || seconds <= 0) return ''
+  if (seconds < 60) return `${Math.round(seconds)}秒`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}分钟`
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  return remainingMinutes ? `${hours}小时${remainingMinutes}分钟` : `${hours}小时`
+}
+
+function podcastDuration(entry: NotionDiaryEntry) {
+  return formatDuration(entry.metrics?.['时长'])
+}
+
+function musicPlatformHref(entry: NotionDiaryEntry) {
+  const urls = [entry.card?.url, entry.url].filter((url): url is string => Boolean(url))
+  return urls.find(url => /(?:music\.163\.com|music\.apple\.com|itunes\.apple\.com)\//.test(url))
+}
+
+function musicPlatform(entry: NotionDiaryEntry) {
+  const url = musicPlatformHref(entry) || ''
+  if (/music\.163\.com\//.test(url)) return '网易云音乐'
+  if (/(?:music|itunes)\.apple\.com\//.test(url)) return 'Apple Music'
+  return undefined
+}
+
+function musicTitleHref(entry: NotionDiaryEntry) {
+  return notionHref(entry) || musicPlatformHref(entry) || entryHref(entry)
+}
+
+function musicArtists(entry: NotionDiaryEntry): NotionDiaryArtist[] {
+  const track = entry.audio?.tracks?.[0]
+  if (track?.artists?.length) return track.artists
+  return (track?.artist || '')
+    .split('、')
+    .map(name => name.trim())
+    .filter(Boolean)
+    .map(name => ({ name }))
+}
+
+function musicArtistHref(artist: NotionDiaryArtist) {
+  return artist.appleUrl || artist.neteaseUrl
+}
+
+function readingDuration(entry: NotionDiaryEntry) {
+  return formatDuration(entry.metrics?.['阅读时长'])
+}
+---
+
+<article
+  class:list={[
+    'media-work',
+    {
+      'media-work--music': isMusic,
+      'media-work--podcast': isPodcast,
+    },
+  ]}
+>
+  <div class="media-work__body">
+    {
+      isMusic ? (
+        entry.card?.cover && (
+          <div class="media-work__poster">
+            {musicTitleHref(entry) ? (
+              <a href={musicTitleHref(entry)} target="_blank" rel="noopener noreferrer" aria-label={`打开 ${entryTitle(entry)} 的 Notion 页面`}>
+                <img src={entry.card.cover} alt="" loading="lazy" />
+              </a>
+            ) : (
+              <img src={entry.card.cover} alt="" loading="lazy" />
+            )}
+            {hasAudio && (
+              <button
+                type="button"
+                class="media-work__play"
+                data-music-play-id={entry.id}
+                aria-label={`播放 ${entryTitle(entry)}`}
+                title="播放"
+              >
+                <span class="i-lucide-play" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )
+      ) : isPodcast ? (
+        <div class="media-work__poster media-work__poster--podcast">
+          <img src={entry.card?.cover || '/site/podcast-cover.svg'} alt="" loading="lazy" />
+          {entry.card?.status && <span class="media-work__status-badge">{entry.card.status}</span>}
+          {hasAudio && (
+            <button
+              type="button"
+              class="media-work__play"
+              data-music-play-id={entry.id}
+              aria-label={`播放 ${entryTitle(entry)}`}
+              title="播放"
+            >
+              <span class="i-lucide-play" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      ) : (
+        entry.card?.cover && (
+          <div class="media-work__poster" aria-hidden="true">
+            <img src={entry.card.cover} alt="" loading="lazy" />
+            {entry.card.status && <span class="media-work__status-badge">{entry.card.status}</span>}
+          </div>
+        )
+      )
+    }
+
+    <div class="media-work__content">
+      <header class="media-work__header">
+        {
+          isMusic ? (
+            <>
+              <div class="media-work__title-row">
+                <HeadingTag class="media-work__title">
+                  {musicTitleHref(entry) ? (
+                    <a href={musicTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                  ) : entryTitle(entry)}
+                </HeadingTag>
+                {musicPlatform(entry) && musicPlatformHref(entry) && (
+                  <a
+                    href={musicPlatformHref(entry)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="media-work__source media-work__source--inline"
+                    aria-label={`打开${musicPlatform(entry)}条目`}
+                    title={musicPlatform(entry)}
+                  >
+                    <MediaSourceIcon name={musicPlatform(entry)!} />
+                  </a>
+                )}
+              </div>
+              <p class="media-work__meta">
+                <time datetime={entry.date}>{entry.date}</time>
+              </p>
+            </>
+          ) : isPodcast ? (
+            <>
+              <div class="media-work__title-row">
+                <HeadingTag class="media-work__title">
+                  {entryTitleHref(entry) ? (
+                    <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                  ) : entryTitle(entry)}
+                </HeadingTag>
+                {podcastHref(entry) && (
+                  <a
+                    href={podcastHref(entry)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="media-work__source media-work__source--inline"
+                    aria-label="打开小宇宙条目"
+                    title="小宇宙"
+                  >
+                    <MediaSourceIcon name="小宇宙" />
+                  </a>
+                )}
+                {doubanHref(entry) && (
+                  <a
+                    href={doubanHref(entry)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="media-work__source media-work__source--inline"
+                    aria-label="打开豆瓣条目"
+                    title="豆瓣"
+                  >
+                    <MediaSourceIcon name="豆瓣" />
+                  </a>
+                )}
+              </div>
+              <p class="media-work__meta">
+                <time datetime={entry.date}>{entry.date}</time>
+                {podcastDuration(entry) && <span class="media-work__duration">{podcastDuration(entry)}</span>}
+              </p>
+              {entry.card?.subtitle && (
+                <p class="media-work__subtitle">
+                  {podcastAuthorHref(entry) ? (
+                    <a href={podcastAuthorHref(entry)} target="_blank" rel="noopener noreferrer">{entry.card.subtitle}</a>
+                  ) : entry.card.subtitle}
+                </p>
+              )}
+            </>
+          ) : isVideo ? (
+            <>
+              <div class="media-work__title-row">
+                <HeadingTag class="media-work__title">
+                  {entryTitleHref(entry) ? (
+                    <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                  ) : entryTitle(entry)}
+                </HeadingTag>
+                {doubanHref(entry) && (
+                  <a
+                    href={doubanHref(entry)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="media-work__source media-work__source--inline"
+                    aria-label="打开豆瓣条目"
+                    title="豆瓣"
+                  >
+                    <MediaSourceIcon name="豆瓣" />
+                  </a>
+                )}
+              </div>
+              <p class="media-work__meta">
+                <time datetime={entry.date}>{entry.date}</time>
+              </p>
+            </>
+          ) : (
+            <>
+              <HeadingTag class="media-work__title">
+                {entryTitleHref(entry) ? (
+                  <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                ) : entryTitle(entry)}
+              </HeadingTag>
+              <p class="media-work__meta">
+                <time datetime={entry.date}>{entry.date}</time>
+                {wereadHref(entry) && (
+                  <a href={wereadHref(entry)} target="_blank" rel="noopener noreferrer" class="media-work__source" aria-label="打开微信读书条目" title="微信读书">
+                    <MediaSourceIcon name="微信读书" />
+                  </a>
+                )}
+                {doubanHref(entry) && (
+                  <a href={doubanHref(entry)} target="_blank" rel="noopener noreferrer" class="media-work__source" aria-label="打开豆瓣条目" title="豆瓣">
+                    <MediaSourceIcon name="豆瓣" />
+                  </a>
+                )}
+                {readingDuration(entry) && <span class="media-work__duration">阅读 {readingDuration(entry)}</span>}
+              </p>
+            </>
+          )
+        }
+      </header>
+
+      {
+        isMusic && musicArtists(entry).length > 0 && (
+          <p class="media-work__text">
+            {musicArtists(entry).map((artist, index) => (
+              <Fragment>
+                {index > 0 && '、'}
+                {musicArtistHref(artist) ? (
+                  <a href={musicArtistHref(artist)} target="_blank" rel="noopener noreferrer">{artist.name}</a>
+                ) : artist.name}
+              </Fragment>
+            ))}
+          </p>
+        )
+      }
+      {(isVideo || isReading) && entryDescription(entry) && <p class="media-work__text">{entryDescription(entry)}</p>}
+    </div>
+  </div>
+</article>
+
+<style>
+  .media-work {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
+    padding-block: .75rem;
+  }
+
+  .media-work__body {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    align-items: start;
+    gap: .75rem;
+    min-width: 0;
+  }
+
+  .media-work__poster {
+    position: relative;
+    display: block;
+    grid-row: 1;
+    grid-column-start: 1;
+    align-self: start;
+    width: 100%;
+  }
+
+  .media-work__poster > a {
+    display: block;
+  }
+
+  .media-work__poster img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: .25rem;
+    background: var(--color-inline);
+    object-fit: cover;
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+
+  .media-work--music .media-work__poster img {
+    aspect-ratio: 1;
+  }
+
+  .media-work--podcast .media-work__poster img {
+    aspect-ratio: 1;
+    background: #f7f2e8;
+  }
+
+  .media-work__play {
+    position: absolute;
+    right: .35rem;
+    bottom: .35rem;
+    display: grid;
+    width: 1.8rem;
+    height: 1.8rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .75);
+    border-radius: 50%;
+    background: rgba(30, 30, 28, .78);
+    color: #fff;
+    cursor: pointer;
+    backdrop-filter: blur(5px);
+  }
+
+  .media-work__play:hover {
+    background: var(--color-tx);
+  }
+
+  .media-work__play[data-playing='true'],
+  .media-work__play[data-playing='true']:hover {
+    background: var(--sb-accent);
+  }
+
+  .media-work__play [class^='i-lucide-'] {
+    font-size: .85rem;
+    line-height: 1;
+  }
+
+  .media-work__status-badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: .0625rem .35rem;
+    border-radius: 0 .25rem .25rem 0;
+    background: #f99b01;
+    color: #fff;
+    font-size: .625rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .media-work__header {
+    min-width: 0;
+  }
+
+  .media-work__title-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .media-work__title-row .media-work__title {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: calc(100% - 1.5rem);
+    min-width: 0;
+  }
+
+  .media-work__source--inline {
+    flex: 0 0 1rem;
+    width: 1rem;
+    height: 1rem;
+    align-self: center;
+    white-space: nowrap;
+  }
+
+  .media-work__content {
+    display: flex;
+    flex-direction: column;
+    grid-column-start: 2;
+    min-width: 0;
+    min-height: 7.5rem;
+  }
+
+  .media-work--music .media-work__content,
+  .media-work--podcast .media-work__content {
+    min-height: 5rem;
+  }
+
+  .media-work__header .media-work__title {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-weight: 500;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .media-work__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin: .25rem 0 0;
+    color: var(--color-tx-2);
+  }
+
+  .media-work__duration {
+    white-space: nowrap;
+  }
+
+  .media-work__subtitle {
+    display: -webkit-box;
+    margin: .25rem 0 0;
+    overflow: hidden;
+    color: var(--color-tx-2);
+    font-size: .85rem;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+
+  .media-work__source {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .media-work__text {
+    display: -webkit-box;
+    margin: auto 0 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  @media (width < 40rem) {
+    .media-work__body {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+
+    .media-work__content {
+      min-height: 6.75rem;
+    }
+
+    .media-work--music .media-work__content,
+    .media-work--podcast .media-work__content {
+      min-height: 4.5rem;
+    }
+  }
+</style>

@@ -19,6 +19,8 @@ export function getMediaCategoryPath(category: MediaCategory) {
 
 /** Maps a synchronized Notion entry to one of the media page categories. */
 export function getNotionMediaCategory(entry: NotionDiaryEntry): MediaCategory | undefined {
+  if (entry.type === 'reading-log' || entry.source === 'toggl' || entry.source === 'health')
+    return undefined
   if (entry.source === 'podcast' || entry.type === 'podcast' || entry.card?.category === '播客') {
     return 'podcast'
   }
@@ -27,12 +29,24 @@ export function getNotionMediaCategory(entry: NotionDiaryEntry): MediaCategory |
     return 'music'
   }
 
-  if (entry.type === 'reading' || entry.card?.category === '读书' || entry.card?.category === '阅读') {
+  if (
+    entry.type === 'reading' ||
+    entry.card?.category === '读书' ||
+    entry.card?.category === '阅读'
+  ) {
     return 'reading'
   }
 
-  const labels = [entry.card?.category, ...entry.tags].filter(Boolean).map(label => label!.toLowerCase())
-  if (labels.some(label => label.includes('电视剧') || label.includes('剧集') || label === 'tv' || label === 'series')) return undefined
+  const labels = [entry.card?.category, ...entry.tags]
+    .filter(Boolean)
+    .map((label) => label!.toLowerCase())
+  if (
+    labels.some(
+      (label) =>
+        label.includes('电视剧') || label.includes('剧集') || label === 'tv' || label === 'series',
+    )
+  )
+    return undefined
   if (entry.card?.category === '电影') return 'movie'
 
   return undefined

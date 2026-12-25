@@ -1,6 +1,7 @@
 ---
 import { type NotionDiaryEntry } from '@/data/notion-diary'
-import NavIcon from '@/components/NavIcon.astro'
+import MediaWorkCard from '@/components/MediaWorkCard.astro'
+import type { MediaCategory } from '@/media'
 import { getMomentPath } from '@/moments'
 
 interface Props {
@@ -10,17 +11,21 @@ interface Props {
 
 const { entry, variant = 'feed' } = Astro.props
 const track = entry.audio?.tracks?.[0]
+const isMusic = entry.source === 'music' || entry.type === 'music'
 const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
-const isPlayableAudio =
-  (entry.source === 'music' || entry.type === 'music' || isPodcast) && Boolean(track?.url)
-const usePlaylistTrigger = isPlayableAudio
+const isPlayableAudio = (isMusic || isPodcast) && Boolean(track?.url)
 const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableAudio
-const isReadingCard = entry.type === 'reading' && Boolean(entry.card)
-const isMediaCard = isDoubanMedia || isReadingCard
-const audioPageHref = isPodcast ? '/media/podcast/' : '/media/music/'
-const audioPageLabel = isPodcast ? '播客' : '音乐'
+const isReadingCard = ['reading', 'reading-log', 'time', 'workout', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
+const isMediaWork = isPlayableAudio || isDoubanMedia
+const mediaWorkCategory: MediaCategory | 'tv' | undefined = isPlayableAudio
+  ? isPodcast ? 'podcast' : 'music'
+  : isDoubanMedia
+    ? entry.card?.category === '电视剧' ? 'tv' : 'movie'
+    : undefined
+const isMediaCard = isReadingCard
 const sourceLabels = {
   toggl: 'Toggl',
+  health: '健康',
   keep: 'Keep',
   strava: 'Strava',
   douban: '豆瓣',
@@ -71,7 +76,7 @@ function normalizeRating(value: unknown) {
   return Math.min(5, Math.max(0, number > 5 ? number / 2 : number))
 }
 
-const mediaCard = isMediaCard ? entry.card : undefined
+const mediaCard = isReadingCard ? entry.card : undefined
 const mediaRating = normalizeRating(mediaCard?.rating ?? entry.metrics?.['豆瓣评分'])
 const mediaDescription = mediaCard?.description || entry.summary
 const mediaHref = mediaCard?.url || entry.url
@@ -81,8 +86,7 @@ const mediaHref = mediaCard?.url || entry.url
   'notion-diary-entry',
   {
     'moment-entry': variant === 'map',
-    'notion-diary-entry--music': isPlayableAudio,
-    'notion-diary-entry--podcast': isPodcast,
+    'notion-diary-entry--media-work': isMediaWork,
     'notion-diary-entry--map': variant === 'map',
   },
 ]}>
@@ -94,26 +98,25 @@ const mediaHref = mediaCard?.url || entry.url
               <time datetime={entry.date}>{formatMapDate(entry.date)}</time>
             </a>
             <time datetime={entry.timestamp}>{formatMapTime(entry.timestamp, entry.date)}</time>
-            {!isPlayableAudio && <span class="notion-diary-entry__source">{label}</span>}
+            {!isMediaWork && <span class="notion-diary-entry__source">{label}</span>}
           </header>
         )
-      : !isPlayableAudio && !isMediaCard && entry.card?.cover && (
+      : !isMediaWork && !isMediaCard && entry.card?.cover && (
           <img class="notion-diary-entry__cover" src={entry.card.cover} alt="" loading="lazy" decoding="async" />
         )
   }
   <div class="notion-diary-entry__body">
-    {variant === 'feed' && isPlayableAudio && (
-      <div class="notion-diary-entry__meta notion-diary-entry__meta--music">
-        <time datetime={entry.date}>{entry.date}</time>
-      </div>
-    )}
-    {variant === 'feed' && !isPlayableAudio && (
+    {variant === 'feed' && !isMediaWork && (
       <div class="notion-diary-entry__meta">
         <time datetime={entry.date}>{entry.date}</time>
         <span>{label}</span>
       </div>
     )}
-    {isMediaCard ? (
+    {mediaWorkCategory ? (
+      <div class="notion-diary-entry__media-work">
+        <MediaWorkCard entry={entry} category={mediaWorkCategory} headingLevel={3} />
+      </div>
+    ) : isMediaCard ? (
       <div class="notion-diary-entry__douban-card">
         <a class="douban-card" href={mediaHref} target="_blank" rel="noopener noreferrer">
           <div class="douban-card__subject">
@@ -121,7 +124,7 @@ const mediaHref = mediaCard?.url || entry.url
               {mediaCard?.cover ? (
                 <img src={mediaCard.cover} alt={`${mediaCard.title} 封面`} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
               ) : (
-                <div class="douban-card__cover-fallback" aria-hidden="true">{(mediaCard?.category || '电影').slice(0, 1)}</div>
+                <div class="douban-card__cover-fallback" aria-hidden="true">{(mediaCard?.category || '记录').slice(0, 1)}</div>
               )}
               {mediaCard?.status && <span class="douban-card__cover-status">{mediaCard.status}</span>}
             </div>
@@ -140,11 +143,11 @@ const mediaHref = mediaCard?.url || entry.url
               {mediaCard?.extra && <div class="douban-card__extra">{mediaCard.extra}</div>}
               {mediaDescription && <div class="douban-card__description">{mediaDescription}</div>}
             </div>
-            <span class="douban-card__category">{mediaCard?.category || (isReadingCard ? '读书' : '电影')}</span>
+            <span class="douban-card__category">{mediaCard?.category || '记录'}</span>
           </div>
         </a>
       </div>
-    ) : !isPlayableAudio && (
+    ) : (
       <>
         <h3>
           {entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.title}</a> : entry.title}
@@ -153,162 +156,8 @@ const mediaHref = mediaCard?.url || entry.url
         {entry.tags.length > 0 && <div class="notion-diary-entry__tags">{entry.tags.map((tag) => <span>{tag}</span>)}</div>}
       </>
     )}
-    {isPlayableAudio && track?.url && (
-      <>
-        {usePlaylistTrigger ? (
-          <button
-            type="button"
-            class="notion-diary-entry__music-trigger"
-            data-music-play-id={entry.id}
-            aria-label={`播放 ${track.name || entry.title}`}
-          >
-            <span class="i-lucide-play" aria-hidden="true" />
-            <span class="notion-diary-entry__music-trigger-title">{track.name || entry.title}</span>
-            <span class="notion-diary-entry__music-trigger-date">{entry.date}</span>
-          </button>
-        ) : (
-          <div
-            class="notion-diary-entry__player"
-            data-notion-aplayer
-            data-track-name={track.name || entry.title}
-            data-track-artist={track.artist}
-            data-track-url={track.url}
-            data-track-cover={track.cover || entry.card?.cover || ''}
-            data-track-lrc={track.lrc || ''}
-            aria-label={`${entry.title} 音频播放器`}
-          >
-            <div class="notion-diary-entry__aplayer" data-aplayer-container />
-            <audio class="notion-diary-entry__fallback" controls preload="none" src={track.url}>
-              你的浏览器不支持音频播放。
-            </audio>
-          </div>
-        )}
-        <a class="moment-entry__trip notion-diary-entry__music-link" href={audioPageHref} aria-label={`打开${audioPageLabel}页面`}>
-          <NavIcon name={isPodcast ? 'podcast' : 'music'} />
-          {audioPageLabel}
-        </a>
-      </>
-    )}
   </div>
 </article>
-
-<script>
-  type APlayerInstance = {
-    on: (event: string, callback: (...args: unknown[]) => void) => void
-    play: () => void
-  }
-  type APlayerConstructor = new (options: Record<string, unknown>) => APlayerInstance
-
-  const APLAYER_CSS = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css'
-  const APLAYER_SCRIPT = 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js'
-  let aPlayerPromise: Promise<APlayerConstructor> | undefined
-
-  function loadAPlayerStyles() {
-    if (document.querySelector(`link[href="${APLAYER_CSS}"]`)) return
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = APLAYER_CSS
-    document.head.append(link)
-  }
-
-  function loadAPlayer(): Promise<APlayerConstructor> {
-    if (aPlayerPromise) return aPlayerPromise
-    const existing = (window as unknown as { APlayer?: APlayerConstructor }).APlayer
-    if (existing) return Promise.resolve(existing)
-
-    aPlayerPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = APLAYER_SCRIPT
-      script.async = true
-      script.onload = () => {
-        const constructor = (window as unknown as { APlayer?: APlayerConstructor }).APlayer
-        if (constructor) resolve(constructor)
-        else reject(new Error('APlayer 加载后未找到构造函数'))
-      }
-      script.onerror = () => reject(new Error('APlayer 脚本加载失败'))
-      document.head.append(script)
-    })
-    return aPlayerPromise
-  }
-
-  async function mountAPlayers() {
-    if (document.querySelector('[data-notion-aplayer]') === null) return
-    loadAPlayerStyles()
-
-    try {
-      const APlayer = await loadAPlayer()
-      const cards = [...document.querySelectorAll<HTMLElement>('[data-notion-aplayer]')]
-      cards.forEach((card) => {
-        if (card.dataset.aplayerReady === 'true') return
-        const container = card.querySelector<HTMLElement>('[data-aplayer-container]')
-        const fallback = card.querySelector<HTMLAudioElement>('.notion-diary-entry__fallback')
-        if (!container) return
-
-        const name = card.dataset.trackName || '未命名歌曲'
-        const artist = card.dataset.trackArtist || '未知艺术家'
-        const url = card.dataset.trackUrl
-        if (!url) return
-        const cover = card.dataset.trackCover || undefined
-        const lrc = card.dataset.trackLrc || undefined
-        const lrcType = lrc ? (/^https?:\/\//i.test(lrc) ? 3 : 1) : 0
-        const player = new APlayer({
-          container,
-          mini: false,
-          autoplay: false,
-          theme: '#77736c',
-          loop: 'none',
-          order: 'list',
-          preload: 'none',
-          volume: 0.7,
-          mutex: true,
-          lrcType,
-          audio: [{ name, artist, url, cover, lrc }],
-        })
-        ;(card as HTMLElement & { __notionAPlayer?: APlayerInstance }).__notionAPlayer = player
-        player.on('ended', () => {
-          const cards = [...document.querySelectorAll<HTMLElement>('[data-notion-aplayer]')]
-          const nextCard = cards[cards.indexOf(card) + 1] as (HTMLElement & { __notionAPlayer?: APlayerInstance }) | undefined
-          nextCard?.__notionAPlayer?.play()
-        })
-        card.dataset.aplayerReady = 'true'
-        fallback?.remove()
-
-      })
-    } catch {
-      const cards = [...document.querySelectorAll<HTMLElement>('[data-notion-aplayer]')]
-      cards.forEach((card) => card.classList.add('notion-diary-entry__player--fallback'))
-    }
-  }
-
-  let mountScheduled = false
-
-  function scheduleMount() {
-    if (mountScheduled) return
-    mountScheduled = true
-    queueMicrotask(() => {
-      mountScheduled = false
-      void mountAPlayers()
-    })
-  }
-
-  function containsPlayerCard(node: Node) {
-    if (!(node instanceof Element)) return false
-    return node.matches('[data-notion-aplayer]') || node.querySelector('[data-notion-aplayer]') !== null
-  }
-
-  document.addEventListener('astro:page-load', scheduleMount)
-  document.addEventListener('trip-map:content-updated', scheduleMount)
-
-  if (document.body) {
-    new MutationObserver((mutations) => {
-      if (mutations.some(({ addedNodes }) => [...addedNodes].some(containsPlayerCard))) {
-        scheduleMount()
-      }
-    }).observe(document.body, { childList: true, subtree: true })
-  }
-
-  scheduleMount()
-</script>
 
 <style>
   .notion-diary-entry {
@@ -385,38 +234,6 @@ const mediaHref = mediaCard?.url || entry.url
     color: var(--color-tx-3);
     font-size: .68rem;
   }
-  .notion-diary-entry__player {
-    margin-top: .7rem;
-  }
-  .notion-diary-entry__aplayer {
-    width: 100%;
-    min-height: 66px;
-  }
-  .notion-diary-entry__fallback {
-    width: 100%;
-  }
-  .notion-diary-entry__player[data-aplayer-ready='true'] > .notion-diary-entry__fallback {
-    display: none;
-  }
-  .notion-diary-entry__player .aplayer {
-    margin: 0;
-    box-shadow: none;
-    background: var(--color-inline);
-  }
-  .notion-diary-entry__player .aplayer .aplayer-body {
-    background: transparent;
-  }
-  .notion-diary-entry__player .aplayer .aplayer-info {
-    border-top: 0;
-  }
-  .notion-diary-entry__player .aplayer .aplayer-title,
-  .notion-diary-entry__player .aplayer .aplayer-author {
-    color: var(--color-tx);
-  }
-  .notion-diary-entry__player .aplayer .aplayer-author,
-  .notion-diary-entry__player .aplayer .aplayer-time {
-    color: var(--color-tx-3);
-  }
   .notion-diary-entry--map {
     display: block;
     padding-block: 1.5rem;
@@ -462,101 +279,12 @@ const mediaHref = mediaCard?.url || entry.url
   .notion-diary-entry--map .notion-diary-entry__body {
     width: 100%;
   }
-  .notion-diary-entry--music {
-    align-items: center;
-  }
-  .notion-diary-entry--music .notion-diary-entry__player {
-    margin-top: 0;
-  }
-  .notion-diary-entry--music:not(.notion-diary-entry--map) .notion-diary-entry__player {
-    width: min(100%, 30rem);
-    margin-inline: auto;
-  }
-  .notion-diary-entry--music.notion-diary-entry--map {
-    display: block;
-  }
-  .notion-diary-entry--music.notion-diary-entry--map .notion-diary-entry__header {
-    margin-bottom: .625rem;
-  }
-  .notion-diary-entry--music.notion-diary-entry--map .notion-diary-entry__header time:last-child {
-    color: var(--color-tx-2);
-    font-size: .75rem;
-  }
-  .notion-diary-entry--music.notion-diary-entry--map .notion-diary-entry__body {
-    min-width: 0;
-  }
-  .notion-diary-entry--music.notion-diary-entry--map .notion-diary-entry__player {
-    width: min(100%, 30rem);
-    margin-inline: auto;
-  }
-  .notion-diary-entry__music-link {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    max-width: 100%;
-    margin-top: .75rem;
-    padding: .375rem .75rem;
-    border-radius: 9999px;
-    background: var(--color-inline);
-    color: var(--color-tx-2);
-    font-size: .75rem;
-    line-height: 1rem;
-    text-decoration: none;
-  }
-  .notion-diary-entry__music-link:hover {
-    background: var(--color-hover);
-    color: var(--color-tx);
-  }
-  .notion-diary-entry__music-link [class^='i-lucide-'] {
-    flex-shrink: 0;
-    font-size: .875rem;
-    line-height: 1.25rem;
-  }
-  .notion-diary-entry__music-link :global(.sb-nav-icon) {
-    flex-shrink: 0;
-    width: .875rem;
-    height: .875rem;
-  }
-  .notion-diary-entry__music-trigger {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
+  .notion-diary-entry__media-work {
     width: 100%;
-    margin: 0;
-    padding: .625rem .75rem;
-    border: 1px solid var(--color-border);
-    border-radius: .5rem;
-    background: var(--color-inline);
-    color: var(--color-tx-2);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .notion-diary-entry__music-trigger:hover {
-    border-color: var(--color-tx-3);
-    background: var(--color-hover);
-    color: var(--color-tx);
-  }
-  .notion-diary-entry__music-trigger[data-playing='true'] {
-    border-color: var(--sb-accent, var(--color-tx-3));
-    background: var(--sb-tint, var(--color-hover));
-  }
-  .notion-diary-entry__music-trigger [class^='i-lucide-'] {
-    flex: 0 0 auto;
-    font-size: .875rem;
-  }
-  .notion-diary-entry__music-trigger-title {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .notion-diary-entry__music-trigger-date {
-    margin-left: auto;
-    color: var(--color-tx-3);
-    font-family: var(--font-mono);
-    font-size: .7rem;
-    white-space: nowrap;
+  .notion-diary-entry__media-work :global(.media-work) {
+    padding-block: 0;
   }
   .notion-diary-entry__douban-card {
     width: 100%;

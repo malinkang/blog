@@ -6,10 +6,13 @@ import {
   getWeatherKey,
   shapeTripData,
   type DayWeather,
+  type RideSummary,
   type TripData,
 } from '@hyoban/trip-map'
 import { tripVideoMusic } from '@/data/music'
+import { readNotionHealth, type WorkoutKind } from '@/data/notion-health'
 import tripWeather from '@/data/trip-weather.json'
+import healthRoutesData from '../../../../data/notion-health-routes.json'
 import {
   getMapYears,
   getMomentPath,
@@ -32,6 +35,76 @@ export { getTripSummary }
 
 let tripSummaries: Promise<{ json: string; path: string }> | undefined
 
+const HEALTH_ROUTE_COLORS: Record<WorkoutKind, string> = {
+  running: '#f97316',
+  walking: '#22c55e',
+  cycling: '#3b82f6',
+  other: '#8b5cf6',
+}
+
+type HealthRouteRecord = {
+  key?: string
+  pointCount?: number
+  segments?: unknown
+}
+
+const healthRoutes =
+  (healthRoutesData as { routes?: Record<string, HealthRouteRecord> }).routes ?? {}
+
+function isCoordinate(value: unknown): value is [number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    typeof value[0] === 'number' &&
+    typeof value[1] === 'number' &&
+    Number.isFinite(value[0]) &&
+    Number.isFinite(value[1]) &&
+    value[0] >= -180 &&
+    value[0] <= 180 &&
+    value[1] >= -90 &&
+    value[1] <= 90
+  )
+}
+
+function healthRideSegments(record: HealthRouteRecord | undefined): RideSummary['segments'] {
+  if (!Array.isArray(record?.segments)) return []
+
+  return record.segments.flatMap((segment) => {
+    if (!Array.isArray(segment) || segment.length < 2 || !segment.every(isCoordinate)) return []
+    return [
+      {
+        line: segment.map(([longitude, latitude]) => [longitude, latitude] as [number, number]),
+        straight: false,
+      },
+    ]
+  })
+}
+
+export function getHealthRideSummaries(): RideSummary[] {
+  const workouts = new Map(readNotionHealth().workouts.map((workout) => [workout.id, workout]))
+
+  return Object.entries(healthRoutes)
+    .flatMap(([workoutId, record]) => {
+      const workout = workouts.get(workoutId)
+      const segments = healthRideSegments(record)
+      if (!workout || segments.length === 0) return []
+
+      return [
+        {
+          id: `health:${workoutId}`,
+          start: workout.date,
+          end: workout.date,
+          color: HEALTH_ROUTE_COLORS[workout.kind] ?? HEALTH_ROUTE_COLORS.other,
+          segments,
+        },
+      ]
+    })
+    .sort(
+      (first, second) =>
+        second.start.localeCompare(first.start) || first.id.localeCompare(second.id),
+    )
+}
+
 /**
  * Every trip's route and title, newest first, and the rides no trip draws, for the map's
  * overview: one file the map and trip pages share, named by its content so it's cached for
@@ -44,14 +117,21 @@ export function getTripSummaries() {
     )
     // Each route in its year's colour, as the legend and the places have it.
     const yearColor = createYearPalette(getMapYears(moments))
-    const json = JSON.stringify({
-      // Each in the year it arrived in.
-      rides: getLooseRideTrips(moments)
+    const rides = [
+      ...getLooseRideTrips(moments)
         .toReversed()
         .map((ride) => ({
           ...getRideSummary(ride),
           color: yearColor(Number.parseInt(ride.end.slice(0, 4), 10)),
         })),
+      ...getHealthRideSummaries(),
+    ].toSorted(
+      (first, second) =>
+        second.start.localeCompare(first.start) || first.id.localeCompare(second.id),
+    )
+    const json = JSON.stringify({
+      // Each in the year it arrived in.
+      rides,
       trips: trips.map((trip) => {
         const summary = getTripSummary(trip)
         // The places kept beside its route while it's open: its Moments', and its check-ins'

@@ -12,6 +12,7 @@ import {
 import type { CollectionEntry } from 'astro:content'
 import { getCollection } from 'astro:content'
 import { getAssetUrl, getFrameSources, getResizedSources } from '@/asset-url'
+import { getNotionDiaryYears } from '@/data/notion-diary'
 import { locations, type LocationId } from '@/data/locations'
 import {
   isMomentShown,
@@ -309,7 +310,7 @@ export function getMapYears(moments: Moment[]) {
     group.moments.map((moment) => Number.parseInt(moment.dateKey.slice(0, 4), 10)),
   )
 
-  return [...new Set(years)].sort((first, second) => first - second)
+  return [...new Set([...years, ...getNotionDiaryYears()])].sort((first, second) => first - second)
 }
 
 /** One static path per trip, for the /trip/<id>/ page and the files beside it. */

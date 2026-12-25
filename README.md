@@ -2,7 +2,8 @@
 
 The source of [malinkang.com](https://malinkang.com): a personal site built with Astro
 and plain CSS, with posts, a diary, a calendar and map of trips, media from Notion, and
-search over them.
+search over them. Health has separate yearly views at `/health/sleep/`,
+`/health/workout/` and `/health/weight/`, populated by `pnpm notion:health`.
 
 ```
 .

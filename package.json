@@ -17,6 +17,7 @@
     "data:schema": "node scripts/generate-data-schema.mjs",
     "data:stops": "node scripts/train-stops.mjs",
     "data:tables": "node scripts/generate-data-tables.mjs",
+    "notion:health": "node scripts/sync-notion-health.mjs",
     "notion:sync": "node scripts/sync-notion-diary.mjs",
     "design:tokens": "node packages/design-tokens/generate.mjs",
     "zeekr:entries": "node scripts/zeekr-entries.mjs",

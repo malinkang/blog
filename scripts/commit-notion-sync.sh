@@ -30,12 +30,15 @@ for attempt in 1 2 3 4 5; do
   fi
 
   git reset --mixed origin/main
-  git checkout origin/main -- data/notion-diary.json apps/web/public/notion-diary
-  node scripts/merge-notion-snapshot.mjs \
-    "--source=$source_id" \
-    "--generated=$generated_snapshot"
-
-  git add data/notion-diary.json apps/web/public/notion-diary
+  if [[ "$source_id" == health ]]; then
+    git add data/notion-health.json data/notion-health-routes.json
+  else
+    git checkout origin/main -- data/notion-diary.json apps/web/public/notion-diary
+    node scripts/merge-notion-snapshot.mjs \
+      "--source=$source_id" \
+      "--generated=$generated_snapshot"
+    git add data/notion-diary.json apps/web/public/notion-diary
+  fi
 
   if git diff --cached --quiet; then
     echo "No ${source_id} diary changes to commit."

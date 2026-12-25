@@ -1,0 +1,18 @@
+---
+import HealthPage from '@/components/HealthPage.astro'
+import { getHealthYears, readNotionHealth } from '@/data/notion-health'
+
+export function getStaticPaths() {
+  const snapshot = readNotionHealth()
+  return (['sleep', 'workout', 'weight'] as const).flatMap((category) => {
+    const years = getHealthYears(snapshot, category)
+    return [
+      { params: { category, year: undefined }, props: { category, selectedYear: years[0] ?? null } },
+      ...years.map(year => ({ params: { category, year }, props: { category, selectedYear: year } })),
+      { params: { category, year: 'all' }, props: { category, selectedYear: null } },
+    ]
+  })
+}
+---
+
+<HealthPage {...Astro.props} />

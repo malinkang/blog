@@ -53,7 +53,12 @@ jobs:
           NOTION_RELATION_CONCURRENCY: '4'
           NOTION_RELATION_INTERVAL_MS: '150'
           NOTION_MUSIC_LIMIT: '0'
-        run: pnpm notion:sync
+        run: |
+          if [ "$NOTION_SYNC_SERVICES" = health ]; then
+            pnpm notion:health
+          else
+            pnpm notion:sync
+          fi
 
       - name: Commit synchronized diary data
         id: commit

@@ -51,7 +51,7 @@ function timelineFor(monthMoments: MapRecord[], monthNotionEntries: NotionDiaryE
   return [
     ...monthMoments.map(value => ({ kind: 'moment' as const, value, timestamp: timestampForMoment(value) })),
     ...monthNotionEntries.map(value => ({ kind: 'notion' as const, value, timestamp: timestampForEntry(value) })),
-  ].toSorted((first, second) => second.timestamp.localeCompare(first.timestamp))
+  ].toSorted((first, second) => Date.parse(second.timestamp) - Date.parse(first.timestamp))
 }
 ---
 

@@ -1,11 +1,15 @@
 ---
 import CalendarMap from '@/components/CalendarMap.astro'
+import { readNotionDiary } from '@/data/notion-diary'
 import { getMapMonthKeys, getMapMoments, getNestedTripPaths } from '@/moments'
 
 // /trip/<id>/ by its year and the rest of its id: /trip/2026/yunnan/ is /trip/2026-yunnan/.
 // The same path shape, /trip/<year>/<month>/, is the trip list narrowed to a month.
 export async function getStaticPaths() {
-  const monthKeys = getMapMonthKeys(await getMapMoments())
+  const monthKeys = [...new Set([
+    ...getMapMonthKeys(await getMapMoments()),
+    ...readNotionDiary().map(entry => entry.date.slice(0, 7)),
+  ])]
 
   return [
     ...(await getNestedTripPaths()).map(({ params, props }) => ({ params, props: { trip: props.trip } })),

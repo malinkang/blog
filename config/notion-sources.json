@@ -35,6 +35,44 @@
           "dataSourceId": "94bdab5d-791f-83c7-a794-8796cde9c28d",
           "type": "reading",
           "category": "读书"
+        },
+        {
+          "id": "day",
+          "databaseId": "932dab5d-791f-82ab-986b-017515cd8544",
+          "dataSourceId": "197dab5d-791f-830c-9bd0-877bb24e065c",
+          "type": "reading-log",
+          "category": "读书"
+        }
+      ]
+    },
+    {
+      "id": "toggl",
+      "enabled": true,
+      "category": "时间",
+      "relatedDatabases": [
+        {
+          "id": "project",
+          "databaseId": "b1e86019-c92c-8220-861d-81b99fb40983",
+          "dataSourceId": "49086019-c92c-82b9-a7b9-07cd5f445654"
+        },
+        {
+          "id": "client",
+          "databaseId": "16d86019-c92c-83d5-94e3-0131c9916f5e",
+          "dataSourceId": "69a86019-c92c-82ea-b56e-0792f58eb824"
+        },
+        {
+          "id": "tag",
+          "databaseId": "c6d86019-c92c-83b6-8bd2-01df55ffd367",
+          "dataSourceId": "6ef86019-c92c-8238-97d6-870e19317db6"
+        }
+      ],
+      "databases": [
+        {
+          "id": "time",
+          "databaseId": "32386019-c92c-8205-a88f-01015a38c16e",
+          "dataSourceId": "81d86019-c92c-832b-8abe-87a42bf90978",
+          "type": "time",
+          "category": "时间"
         }
       ]
     },
