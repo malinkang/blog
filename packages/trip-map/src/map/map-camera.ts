@@ -30,6 +30,7 @@ export function createMapCamera({
   frameRoute,
   getMap,
   getShownPlaces,
+  getRoutePoints,
   isLoaded,
   isNarrow,
   isPlaying,
@@ -42,6 +43,7 @@ export function createMapCamera({
   getMap: () => MapboxMap | undefined
   /** The places on the map, those of the period picked. */
   getShownPlaces: () => readonly PlaceMarker[]
+  getRoutePoints: () => { latitude: number; longitude: number }[]
   isLoaded: () => boolean
   isNarrow: () => boolean
   /** Whether a trip's camera has the map. */
@@ -140,6 +142,19 @@ export function createMapCamera({
     return shown.length > 0 ? shown : places
   }
 
+  function getOverviewView() {
+    const points = getRoutePoints()
+    if (!points.length) {
+      return getAllPlacesView(getFramedPlaces(), isNarrow(), sides.getFramingInset())
+    }
+    return getAllPlacesView(
+      [...getShownPlaces(), ...points],
+      isNarrow(),
+      sides.getFramingInset(),
+      15,
+    )
+  }
+
   /**
    * The view the map opens on: a trip's page on the trip's route, as its trip framing
    * would have it flat (a page may draw the route over the picture standing in for the
@@ -154,7 +169,7 @@ export function createMapCamera({
       return getAllPlacesView(points, isNarrow(), sides.getFramingInset(), TRIP_FRAME_MAX_ZOOM)
     }
 
-    return getAllPlacesView(getFramedPlaces(), isNarrow(), sides.getFramingInset())
+    return getOverviewView()
   }
 
   /** Frames every place shown; `upright` also turns the map back to north. */
@@ -165,7 +180,7 @@ export function createMapCamera({
       return
     }
 
-    const view = getAllPlacesView(getFramedPlaces(), isNarrow(), sides.getFramingInset())
+    const view = getOverviewView()
 
     map.fitBounds(view.bounds, {
       ...view.fitBoundsOptions,

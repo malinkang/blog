@@ -20,7 +20,7 @@ import { createMapStyle, getMapLanguage } from './map-style.ts'
 import { createPlaceDrawer, type LightboxMedia } from './place-drawer.ts'
 import { isPlainClick } from './link-click.ts'
 import { createMomentList } from './moment-list.ts'
-import { isSamePeriod, type Period } from './period.ts'
+import { isSamePeriod, overlapsPeriod, type Period } from './period.ts'
 import { createPlaceMarkers } from './place-markers.ts'
 import { createQuickMoves } from './quick-moves.ts'
 import { captureMap, savePicture } from './screenshot.ts'
@@ -209,6 +209,17 @@ export function createTripMap(options: TripMapOptions): TripMap {
     frameRoute: (id, padding, frameOptions) => tripOverview.frame(id, padding, frameOptions),
     getMap: () => map,
     getShownPlaces: () => markers.getShownPlaces(),
+    getRoutePoints: () => {
+      const period = markers.period
+      if (!period || !options.rides) return []
+      return options.rides
+        .filter((ride) => overlapsPeriod(ride.start, ride.end, period))
+        .flatMap((ride) =>
+          ride.segments.flatMap((segment) =>
+            segment.line.map(([longitude, latitude]) => ({ longitude, latitude })),
+          ),
+        )
+    },
     isLoaded: () => mapLoaded,
     isNarrow,
     isPlaying: () => Boolean(tripPlayer.activeId),
