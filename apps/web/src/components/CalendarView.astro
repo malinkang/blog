@@ -107,14 +107,19 @@ for (let day = 1; day <= daysInMonth; day += 1) {
   const dayMoments = momentsByDate.get(dateKey) ?? []
   const dayNotionEntries = notionEntriesByDate.get(dateKey) ?? []
   const allMedia = dayMoments.flatMap(moment => moment.media)
-  const thumbnail = getShowcaseMedia(allMedia).find(item => item.type !== 'video' || item.poster)
+  const momentThumbnail = getShowcaseMedia(allMedia).find(item => item.type !== 'video' || item.poster)
+  const notionThumbnails = dayNotionEntries
+    .map(notionCoverThumbnail)
+    .filter((item): item is ResolvedMomentMedia => Boolean(item))
+  const thumbnail = momentThumbnail ?? notionThumbnails[0]
+  const mediaCount = momentThumbnail ? allMedia.length : notionThumbnails.length
 
   calendarDays.push({
     anniversaries: getCalendarAnniversaries(dateKey),
     chinaCalendarDay: getChinaCalendarDay(dateKey),
     dateKey,
     day,
-    mediaCount: allMedia.length,
+    mediaCount,
     moments: dayMoments,
     notionEntries: dayNotionEntries,
     thumbnail,
@@ -207,6 +212,22 @@ function getThumbnailImage(media?: ResolvedMomentMedia) {
   }
 
   return media.type === 'video' ? media.poster : media.src
+}
+
+function notionCoverThumbnail(entry: NotionDiaryEntry): ResolvedMomentMedia | undefined {
+  const cover = entry.card?.cover || entry.audio?.tracks?.[0]?.cover
+  if (!cover) return undefined
+  return {
+    alt: '',
+    uid: `notion:${entry.id}`,
+    type: 'image',
+    src: {
+      src: cover,
+      sources: [{ src: cover, width: 480 }],
+      width: 480,
+      height: 640,
+    },
+  }
 }
 ---
 

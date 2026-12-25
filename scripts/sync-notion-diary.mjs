@@ -397,6 +397,8 @@ function relationRecord(page) {
     firstUrl(properties, propertyAliases.wereadUrl) ??
     (url && /weread\.qq\.com/i.test(url) ? url : undefined)
   const cover = pageCover(page, properties)
+  const summary = String(firstValue(properties, propertyAliases.summary) ?? '').trim()
+  const status = String(firstValue(properties, propertyAliases.status) ?? '').trim()
   return {
     id: page.id,
     name,
@@ -406,6 +408,8 @@ function relationRecord(page) {
     ...(doubanUrl ? { doubanUrl } : {}),
     ...(wereadUrl ? { wereadUrl } : {}),
     ...(cover ? { cover } : {}),
+    ...(summary ? { summary } : {}),
+    ...(status ? { status } : {}),
   }
 }
 
@@ -624,31 +628,43 @@ async function activityEntry(page, source, database, timezone, token) {
     const count = parseCount(firstValue(properties, propertyAliases.readCount))
     if (durationSeconds <= 0 && !highlights && !notes && !count) return
     const books = await related(propertyAliases.bookshelf)
+    if (books.length === 0) return
     const book = books[0]
-    const title = book ? `阅读记录 · ${book.name}` : '阅读记录'
+    const title = book.name
+    const extra = [
+      books.length > 1
+        ? books
+            .slice(1)
+            .map((item) => `《${item.name}》`)
+            .join('、')
+        : '',
+      count && `${count} 本`,
+      highlights && `划线 ${highlights} 条`,
+      notes && `笔记 ${notes} 条`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
     return {
       ...entry,
       title,
+      summary: book.summary,
       timestamp: `${start.date}T23:00:00+08:00`,
       tags: ['阅读'],
       links: { ...entry.links, weread: book?.wereadUrl, douban: book?.doubanUrl },
       __coverPromise: book?.cover ? cachedCover(book.cover, source.id, book.id) : undefined,
+      __dedupeKey: `${book.id}|${start.date}`,
+      metrics: {
+        ...(durationSeconds > 0 ? { 阅读时长: durationSeconds } : {}),
+        BookPageId: book.id,
+      },
       card: {
         title,
         category: '读书',
         url: page.url,
+        status: book.status,
+        description: book.summary,
         subtitle: durationSeconds > 0 ? `阅读 ${formatDuration(durationSeconds)}` : undefined,
-        extra: [
-          count && `${count} 本`,
-          highlights && `划线 ${highlights} 条`,
-          notes && `笔记 ${notes} 条`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        description: books
-          .slice(1)
-          .map((item) => `《${item.name}》`)
-          .join('、'),
+        extra,
       },
     }
   }
@@ -1268,6 +1284,7 @@ const cachedPodcastTranscript = (url) =>
     'apps/web/public/notion-diary/podcast-transcripts',
     '逐字稿',
   )
+const readingLogKeys = new Set()
 for (const source of config.sources) {
   if (!source.enabled || !isSelected(source)) continue
   const token = tokenFor(source.id)
@@ -1335,7 +1352,14 @@ for (const source of config.sources) {
           __lyricsPromise: lyricsPromise,
         }
       })
-      return pageEntries.filter(Boolean)
+      const filteredEntries = pageEntries.filter(Boolean)
+      if (database.type !== 'reading-log') return filteredEntries
+      return filteredEntries.filter((entry) => {
+        if (!entry.__dedupeKey) return true
+        if (readingLogKeys.has(entry.__dedupeKey)) return false
+        readingLogKeys.add(entry.__dedupeKey)
+        return true
+      })
     }
 
     let sourceEntries = []
@@ -1381,7 +1405,7 @@ const limitedEntriesToResolve =
 const resolved = await mapWithConcurrency(
   limitedEntriesToResolve,
   resolveConcurrency,
-  async ({ __coverPromise, __lyricsPromise, ...entry }) => {
+  async ({ __coverPromise, __lyricsPromise, __dedupeKey, ...entry }) => {
     const originalTrack = entry.audio?.tracks?.[0]
     const cachedLyrics = await __lyricsPromise
     const resolvedEntry = {

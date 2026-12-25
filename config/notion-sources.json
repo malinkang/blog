@@ -37,6 +37,13 @@
           "category": "读书"
         },
         {
+          "id": "reading-log",
+          "databaseId": "b69dab5d-791f-8211-856d-81f9503c29f2",
+          "dataSourceId": "87bdab5d-791f-83e8-8862-073f2505afb5",
+          "type": "reading-log",
+          "category": "读书"
+        },
+        {
           "id": "day",
           "databaseId": "932dab5d-791f-82ab-986b-017515cd8544",
           "dataSourceId": "197dab5d-791f-830c-9bd0-877bb24e065c",

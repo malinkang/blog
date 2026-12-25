@@ -76,14 +76,30 @@ function readStoredNotionDiary(): NotionDiaryEntry[] {
 let cachedNotionDiary: NotionDiaryEntry[] | undefined
 
 export function readNotionDiary(): NotionDiaryEntry[] {
-  cachedNotionDiary ??= [
-    ...readStoredNotionDiary(),
-    ...toHealthDiaryEntries(readNotionHealth()),
-  ].toSorted(
-    (first, second) =>
-      Date.parse(second.timestamp) - Date.parse(first.timestamp) ||
-      first.id.localeCompare(second.id),
-  )
+  if (!cachedNotionDiary) {
+    const entries = [...readStoredNotionDiary(), ...toHealthDiaryEntries(readNotionHealth())]
+    const dailyReading = new Map<string, number>()
+    for (const entry of entries) {
+      if (entry.type !== 'reading-log') continue
+      const bookPageId = entry.metrics?.BookPageId
+      const seconds = Number(entry.metrics?.['阅读时长'] ?? entry.durationSeconds)
+      if (typeof bookPageId !== 'string' || !Number.isFinite(seconds) || seconds <= 0) continue
+      const key = `${bookPageId}|${entry.date}`
+      dailyReading.set(key, (dailyReading.get(key) ?? 0) + seconds)
+    }
+    cachedNotionDiary = entries
+      .map((entry) => {
+        if (entry.type !== 'reading' || !entry.notionPageId) return entry
+        const daily = dailyReading.get(`${entry.notionPageId}|${entry.date}`)
+        if (!daily) return entry
+        return { ...entry, metrics: { ...entry.metrics, 当日阅读时长: daily } }
+      })
+      .toSorted(
+        (first, second) =>
+          Date.parse(second.timestamp) - Date.parse(first.timestamp) ||
+          first.id.localeCompare(second.id),
+      )
+  }
 
   return cachedNotionDiary
 }

@@ -13,16 +13,18 @@ const { entry, variant = 'feed' } = Astro.props
 const track = entry.audio?.tracks?.[0]
 const isMusic = entry.source === 'music' || entry.type === 'music'
 const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
-const isReadingLog = entry.type === 'reading-log'
 const isPlayableAudio = (isMusic || isPodcast) && Boolean(track?.url)
 const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableAudio
-const isReadingCard = ['reading', 'reading-log', 'time', 'workout', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
-const isMediaWork = isPlayableAudio || isDoubanMedia
+const isReadingEntry = (entry.type === 'reading' || entry.type === 'reading-log') && Boolean(entry.card)
+const isReadingCard = ['time', 'workout', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
+const isMediaWork = isPlayableAudio || isDoubanMedia || isReadingEntry
 const mediaWorkCategory: MediaCategory | 'tv' | undefined = isPlayableAudio
   ? isPodcast ? 'podcast' : 'music'
   : isDoubanMedia
     ? entry.card?.category === '电视剧' ? 'tv' : 'movie'
-    : undefined
+    : isReadingEntry
+      ? 'reading'
+      : undefined
 const isMediaCard = isReadingCard
 const sourceLabels = {
   toggl: 'Toggl',
@@ -83,23 +85,23 @@ const mediaDescription = mediaCard?.description || entry.summary
 const mediaHref = mediaCard?.url || entry.url
 const mediaTitle = getNotionDiaryDisplayTitle(entry)
 
-function formatReadingDuration(seconds: number | undefined) {
-  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return ''
-  if (seconds < 60) return `${Math.round(seconds)} 秒`
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} 分钟`
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes ? `${hours} 小时 ${remainingMinutes} 分钟` : `${hours} 小时`
-}
-
-const readingLogDuration = isReadingLog
-  ? formatReadingDuration(entry.durationSeconds ?? Number(entry.metrics?.['阅读时长']))
+const mediaSubtitle = mediaCard?.subtitle
+const timeSubtitle = mediaCard?.subtitle && mediaCard.subtitle !== mediaTitle
+  ? mediaCard.subtitle.replace(
+      new RegExp(`^${mediaTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*·\\s*`),
+      '',
+    )
   : ''
-const mediaSubtitle = isReadingLog && readingLogDuration
-  ? `阅读 ${readingLogDuration}`
-  : mediaCard?.subtitle
+const timeDescription = mediaCard?.description && mediaCard.description !== mediaTitle
+  ? mediaCard.description
+  : ''
 const isTimeline = variant === 'map' || variant === 'calendar'
+const mediaWorkEntry = isReadingEntry
+  && entry.type === 'reading'
+  && isTimeline
+  && entry.metrics?.['当日阅读时长']
+  ? { ...entry, metrics: { ...entry.metrics, 阅读时长: entry.metrics['当日阅读时长'] } }
+  : entry
 ---
 
 <article class:list={[
@@ -137,7 +139,16 @@ const isTimeline = variant === 'map' || variant === 'calendar'
     )}
     {mediaWorkCategory ? (
       <div class="notion-diary-entry__media-work">
-        <MediaWorkCard entry={entry} category={mediaWorkCategory} headingLevel={3} />
+        <MediaWorkCard entry={mediaWorkEntry} category={mediaWorkCategory} headingLevel={3} />
+      </div>
+    ) : entry.type === 'time' && mediaCard ? (
+      <div class="time-record">
+        <div class="time-record__row">
+          <h3>{mediaTitle}</h3>
+          {timeSubtitle && <span class="time-record__subtitle">{timeSubtitle}</span>}
+          {mediaCard.extra && <span class="time-record__meta">{mediaCard.extra}</span>}
+        </div>
+        {timeDescription && <div class="time-record__description">{timeDescription}</div>}
       </div>
     ) : isMediaCard ? (
       <div class="notion-diary-entry__douban-card">
@@ -319,6 +330,43 @@ const isTimeline = variant === 'map' || variant === 'calendar'
   }
   .notion-diary-entry__douban-card {
     width: 100%;
+  }
+  .time-record {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    min-width: 0;
+  }
+  .time-record__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .2rem .5rem;
+    min-width: 0;
+  }
+  .time-record h3 {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .time-record__subtitle {
+    color: var(--color-tx-2);
+    font-size: .78rem;
+    line-height: 1.4;
+  }
+  .time-record__meta {
+    margin-left: auto;
+    color: var(--color-tx-3);
+    font-family: var(--font-mono);
+    font-size: .72rem;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .time-record__description {
+    color: var(--color-tx-3);
+    font-size: .74rem;
+    line-height: 1.4;
   }
   .douban-card {
     display: block;
