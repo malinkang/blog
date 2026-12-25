@@ -4,6 +4,12 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
+import {
+  classifyDoubanMedia,
+  doubanSubjectId,
+  selectCanonicalDoubanPages,
+} from './lib/notion-dedupe.mjs'
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const configPath = join(root, 'config/notion-sources.json')
 const config = JSON.parse(await readFile(configPath, 'utf8'))
@@ -52,6 +58,7 @@ const propertyAliases = {
     '书名',
     '电影名',
     '片名',
+    '剧名',
     '歌名',
     '歌曲',
     '项目',
@@ -137,6 +144,7 @@ const propertyAliases = {
   rating: ['豆瓣评分', '我的评分', '评分', '星级', 'rating'],
   year: ['上映年份', '年份', '出版年份', 'year'],
   country: ['制片国家', '国家', '地区', 'country'],
+  isbn: ['ISBN', 'isbn'],
   latitude: ['纬度', 'latitude', 'lat'],
   longitude: ['经度', 'longitude', 'lng', 'lon'],
   gpx: ['gpx', '轨迹', '轨迹文件'],
@@ -482,19 +490,12 @@ function typeFor(database, source) {
   return database.type ?? source.type ?? 'note'
 }
 
-function doubanMediaCategory(database, tagValues) {
-  const labels = tagValues.map((value) => String(value).toLowerCase())
-  if (
-    labels.some(
-      (value) =>
-        value.includes('电视剧') || value.includes('剧集') || value === 'tv' || value === 'series',
-    )
-  )
-    return '电视剧'
-  if (labels.some((value) => value.includes('电影') || value === 'movie' || value === 'film'))
-    return '电影'
-  if (database.category === '电视剧' || database.id === 'drama') return '电视剧'
-  return '电影'
+function doubanMediaCategory(database, mediaTypeValues, tagValues) {
+  return classifyDoubanMedia({
+    databaseCategory: database.category,
+    mediaTypeValues,
+    tagValues,
+  })
 }
 
 function fieldDate(properties, aliases, fallback, timezone) {
@@ -562,7 +563,7 @@ async function toEntry(page, source, database, timezone, cachedCover, token) {
   const isDoubanMedia = source.id === 'douban' && database.type === 'media'
   const isDoubanReading = source.id === 'douban' && database.type === 'reading'
   const mediaCategory = isDoubanMedia
-    ? doubanMediaCategory(database, [...mediaTypeValues, ...propertyTags])
+    ? doubanMediaCategory(database, mediaTypeValues, propertyTags)
     : undefined
   const primaryCategory = mediaCategory ?? category
   const secondaryTags =
@@ -679,6 +680,47 @@ async function queryDatabase(token, database, limit = 0) {
   }
   if (!database.databaseId) throw new Error(`缺少 ${database.id} 的 dataSourceId/databaseId`)
   return request(`/v1/databases/${database.databaseId}/query`, '2022-06-28')
+}
+
+function doubanDedupeRecord(page, source, database, timezone) {
+  const properties = page.properties ?? {}
+  const title = String(firstValue(properties, propertyAliases.title) ?? '').trim()
+  const start = fieldDate(properties, propertyAliases.date, page.created_time, timezone)
+  const propertyTags = valuesForAliases(properties, propertyAliases.tags)
+  const mediaTypeValues = valuesForAliases(properties, propertyAliases.mediaType)
+  const category =
+    database.type === 'media'
+      ? doubanMediaCategory(database, mediaTypeValues, propertyTags)
+      : (database.category ?? source.category)
+  const propertyUrl = firstUrl(properties, propertyAliases.url)
+  const doubanUrl = firstUrl(properties, propertyAliases.doubanUrl) ?? propertyUrl
+  const ratingProperty = findProperty(properties, propertyAliases.rating)
+  const rating = propertyNumber(ratingProperty) ?? firstValue(properties, propertyAliases.rating)
+
+  return {
+    page,
+    category,
+    title,
+    date: start.date,
+    status: String(firstValue(properties, propertyAliases.status) ?? '').trim(),
+    subjectId: doubanSubjectId(doubanUrl),
+    isbn: String(firstValue(properties, propertyAliases.isbn) ?? '').trim(),
+    hasCover: Boolean(pageCover(page, properties)),
+    rating,
+    shortReview: String(firstValue(properties, ['短评', '短评/评论', 'review']) ?? '').trim(),
+    description: String(
+      firstValue(properties, ['简介', '剧情简介', '描述', '内容', '正文', 'description']) ?? '',
+    ).trim(),
+    hasRelations: Object.values(properties).some(
+      (property) => property?.type === 'relation' && (property.relation?.length ?? 0) > 0,
+    ),
+  }
+}
+
+function dedupeDoubanPages(pages, source, database) {
+  return selectCanonicalDoubanPages(
+    pages.map((page) => doubanDedupeRecord(page, source, database, config.timezone)),
+  )
 }
 
 async function preloadRelatedRecords(token, source) {
@@ -1009,7 +1051,14 @@ for (const source of config.sources) {
       if (source.id === 'music' && database.id !== 'music') continue
       const remaining = entryLimit > 0 ? Math.max(entryLimit - sourceCount, 0) : 0
       if (entryLimit > 0 && remaining === 0) break
-      const pages = await queryDatabase(token, database, remaining)
+      const fetchedPages = await queryDatabase(token, database, remaining)
+      const pages =
+        source.id === 'douban' ? dedupeDoubanPages(fetchedPages, source, database) : fetchedPages
+      if (pages.length !== fetchedPages.length) {
+        console.log(
+          `[notion] ${source.id}/${database.id} 过滤重复条目 ${fetchedPages.length - pages.length} 条。`,
+        )
+      }
       const pageEntries = await mapWithConcurrency(pages, pageConcurrency, async (page) => {
         if (source.id === 'music' && !hasMusicAssets(page)) return undefined
         const rawEntry = await toEntry(

@@ -15,13 +15,6 @@
           "category": "电影"
         },
         {
-          "id": "drama",
-          "databaseId": "2bc86019-c92c-81e3-96ee-e467d20a7fa3",
-          "dataSourceId": "2bc86019-c92c-8153-993b-000bc08348d0",
-          "type": "media",
-          "category": "电视剧"
-        },
-        {
           "id": "book",
           "databaseId": "2bc86019-c92c-81c3-badb-c564571e40a0",
           "dataSourceId": "2bc86019-c92c-8176-b6f8-000b3c5af654",

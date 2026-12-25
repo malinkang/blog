@@ -25,12 +25,12 @@ checked in under `apps/web/public/notion-diary/` and `data/notion-diary.json`.
 
 GitHub repository configuration:
 
-- Variables: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_CLIENT_ID`
-- Secrets: `CLOUDFLARE_OAUTH_REFRESH_TOKEN` (or a scoped `CLOUDFLARE_API_TOKEN`),
-  `NOTION_TOKEN_DOUBAN`, `NOTION_TOKEN_MUSIC`, `NOTION_TOKEN_WEREAD`
+- Variables: `CLOUDFLARE_ACCOUNT_ID`
+- Secrets: `CLOUDFLARE_API_TOKEN`, `NOTION_TOKEN_DOUBAN`, `NOTION_TOKEN_MUSIC`,
+  `NOTION_TOKEN_WEREAD`
 
-`scripts/cloudflare-token.mjs` prefers `CLOUDFLARE_API_TOKEN` when present and otherwise
-exchanges the Wrangler OAuth refresh token for a short-lived access token for that run.
+`CLOUDFLARE_API_TOKEN` is a long-lived API Token with Workers Scripts Edit and Account
+Settings Read permissions. It is passed directly to `wrangler deploy` by the workflow.
 
 The build uses `HYOBAN_DATA_ROOT=$GITHUB_WORKSPACE/data` and
 `SKIP_PAGE_OG_IMAGES=1` so it reads the checked-in records without the upstream API.
