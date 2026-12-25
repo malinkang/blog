@@ -41,9 +41,15 @@ jobs:
       - name: Build site
         run: pnpm run build
 
+      - name: Resolve Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_OAUTH_REFRESH_TOKEN: ${{ secrets.CLOUDFLARE_OAUTH_REFRESH_TOKEN }}
+          CLOUDFLARE_CLIENT_ID: ${{ vars.CLOUDFLARE_CLIENT_ID }}
+        run: node scripts/cloudflare-token.mjs
+
       - name: Deploy Worker
         working-directory: apps/web
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy
