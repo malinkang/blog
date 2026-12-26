@@ -192,18 +192,27 @@ const [workoutTypePages, workoutPages, sleepPages, weightPages] = await Promise.
 const workoutTypeNames = new Map(
   workoutTypePages.map((page) => [page.id, propertyText(page.properties?.['标题'])]),
 )
-const workouts = await Promise.all(
-  workoutPages.map(async (page) => {
-    const workout = normalizeWorkout(page, workoutTypeNames, config.timezone)
-    if (!workout.coverUrl) return workout
-    try {
-      const cover = await cacheWorkoutCover(workout.coverUrl, page.id)
-      const { coverUrl, ...rest } = workout
-      return { ...rest, cover }
-    } catch (error) {
-      console.warn(`[health] 运动封面不可用 ${page.id}: ${error.message}`)
-      const { coverUrl, ...rest } = workout
-      return rest
+const workouts = Array(workoutPages.length)
+let workoutIndex = 0
+await Promise.all(
+  Array.from({ length: 16 }, async () => {
+    while (workoutIndex < workoutPages.length) {
+      const index = workoutIndex++
+      const page = workoutPages[index]
+      const workout = normalizeWorkout(page, workoutTypeNames, config.timezone)
+      if (!workout.coverUrl) {
+        workouts[index] = workout
+        continue
+      }
+      try {
+        const cover = await cacheWorkoutCover(workout.coverUrl, page.id)
+        const { coverUrl, ...rest } = workout
+        workouts[index] = { ...rest, cover }
+      } catch (error) {
+        console.warn(`[health] 运动封面不可用 ${page.id}: ${error.message}`)
+        const { coverUrl, ...rest } = workout
+        workouts[index] = rest
+      }
     }
   }),
 )
