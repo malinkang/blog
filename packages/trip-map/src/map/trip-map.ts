@@ -48,6 +48,8 @@ export type TripMapError = {
 export type TripMap = {
   /** The trip playing, or loading to play. */
   readonly activeTripId: string | undefined
+  /** Starts playback for a route already present in the overview. */
+  playTrip: (id: string) => void
   /** Takes the map down: before the page it's on is replaced. */
   destroy: () => void
   readonly page: HTMLElement
@@ -559,6 +561,10 @@ export function createTripMap(options: TripMapOptions): TripMap {
 
   /** Opens a trip's sidebar, its route lifted and framed: not playing yet. */
   function openTrip(id: string) {
+    if (id.startsWith('health:')) {
+      selectTrip(id)
+      return
+    }
     setSelectionUrl(urls.getPickedTripPath(id))
     syncSelection()
   }
@@ -1589,6 +1595,10 @@ export function createTripMap(options: TripMapOptions): TripMap {
   return {
     get activeTripId() {
       return tripPlayer.activeId
+    },
+    playTrip(id: string) {
+      if (!tripsById.has(id)) return
+      selectTrip(id)
     },
     destroy() {
       if (destroyed) {
