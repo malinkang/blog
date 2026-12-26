@@ -53,7 +53,7 @@ const statusCount = (status: string) => entries.filter(({ entry }) => entry.card
       <Fragment slot="head">
         <script is:inline data-astro-rerun>
           const category = new URL(location.href).searchParams.get('category')
-          if (['movie', 'music', 'reading', 'podcast'].includes(category || '')) {
+          if (['movie', 'tv', 'music', 'reading', 'podcast'].includes(category || '')) {
             const target = new URL(`/media/${category}/`, location.origin)
             target.search = location.search
             location.replace(target)

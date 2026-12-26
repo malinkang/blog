@@ -23,6 +23,7 @@ const isCurrent = (item: NavItem) => item.match.test(pathname)
 const mediaCurrent = pathname.startsWith('/media/')
 const mediaIcons: Record<MediaCategory, string> = {
   movie: 'movie',
+  tv: 'tv',
   music: 'music',
   reading: 'books',
   podcast: 'podcast',

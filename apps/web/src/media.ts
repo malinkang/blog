@@ -3,6 +3,7 @@ import type { NotionDiaryEntry } from '@/data/notion-diary'
 /** The page's tabs and their URL values. */
 export const mediaCategories = [
   { label: '电影', value: 'movie' },
+  { label: '电视剧', value: 'tv' },
   { label: '音乐', value: 'music' },
   { label: '读书', value: 'reading' },
   { label: '播客', value: 'podcast' },
@@ -46,7 +47,7 @@ export function getNotionMediaCategory(entry: NotionDiaryEntry): MediaCategory |
         label.includes('电视剧') || label.includes('剧集') || label === 'tv' || label === 'series',
     )
   )
-    return undefined
+    return 'tv'
   if (entry.card?.category === '电影') return 'movie'
 
   return undefined
