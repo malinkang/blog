@@ -31,7 +31,7 @@ for attempt in 1 2 3 4 5; do
 
   git reset --mixed origin/main
   if [[ "$source_id" == health ]]; then
-    git add data/notion-health.json data/notion-health-routes.json
+    git add data/notion-health.json data/notion-health-routes.json apps/web/public/notion-diary/covers
   else
     git checkout origin/main -- data/notion-diary.json apps/web/public/notion-diary
     node scripts/merge-notion-snapshot.mjs \
