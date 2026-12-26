@@ -275,8 +275,14 @@ function workoutMeta(entry: NotionDiaryEntry) {
                   ) : entryTitle(entry)}
                 </HeadingTag>
                 {entry.location?.gpxUrl && (
-                  <a href={entry.location.gpxUrl} class="media-work__source media-work__source--inline" aria-label="在地图查看运动轨迹" title="查看轨迹">
+                  <a
+                    href={entry.location.gpxUrl}
+                    class="media-work__route-link"
+                    aria-label="在地图查看运动轨迹"
+                    title="查看运动轨迹"
+                  >
                     <HealthIcon name="route" />
+                    <span>查看轨迹</span>
                   </a>
                 )}
               </div>
@@ -492,6 +498,34 @@ function workoutMeta(entry: NotionDiaryEntry) {
     height: 1rem;
     align-self: center;
     white-space: nowrap;
+  }
+
+  .media-work__route-link {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: .2rem;
+    padding: .18rem .42rem;
+    border: 1px solid color-mix(in srgb, var(--sb-accent) 35%, var(--color-border));
+    border-radius: .25rem;
+    color: var(--sb-accent);
+    font-size: .75rem;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+
+  .media-work__route-link:hover,
+  .media-work__route-link:focus-visible {
+    border-color: var(--sb-accent);
+    background: color-mix(in srgb, var(--sb-accent) 10%, transparent);
+    outline: none;
+  }
+
+  .media-work__route-link :global(svg) {
+    width: .9rem;
+    height: .9rem;
   }
 
   .media-work__content {
