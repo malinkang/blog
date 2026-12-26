@@ -16,14 +16,17 @@ const isPodcast = entry.source === 'podcast' || entry.type === 'podcast'
 const isPlayableAudio = (isMusic || isPodcast) && Boolean(track?.url)
 const isDoubanMedia = entry.source === 'douban' && entry.type === 'media' && !isPlayableAudio
 const isReadingEntry = (entry.type === 'reading' || entry.type === 'reading-log') && Boolean(entry.card)
-const isReadingCard = ['time', 'workout', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
-const isMediaWork = isPlayableAudio || isDoubanMedia || isReadingEntry
-const mediaWorkCategory: MediaCategory | 'tv' | undefined = isPlayableAudio
+const isWorkoutEntry = entry.type === 'workout' && Boolean(entry.card)
+const isReadingCard = ['time', 'sleep', 'weight'].includes(entry.type) && Boolean(entry.card)
+const isMediaWork = isPlayableAudio || isDoubanMedia || isReadingEntry || isWorkoutEntry
+const mediaWorkCategory: MediaCategory | 'tv' | 'workout' | undefined = isPlayableAudio
   ? isPodcast ? 'podcast' : 'music'
   : isDoubanMedia
     ? entry.card?.category === '电视剧' ? 'tv' : 'movie'
     : isReadingEntry
       ? 'reading'
+      : isWorkoutEntry
+        ? 'workout'
       : undefined
 const isMediaCard = isReadingCard
 const sourceLabels = {

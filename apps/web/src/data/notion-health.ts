@@ -17,6 +17,7 @@ export type HealthWorkout = {
   averageHeartRate?: number
   maxHeartRate?: number
   calories?: number
+  cover?: string
   notionUrl: string
 }
 

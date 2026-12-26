@@ -1,11 +1,12 @@
 ---
 import MediaSourceIcon from '@/components/MediaSourceIcon.astro'
+import HealthIcon from '@/components/HealthIcon.astro'
 import { type NotionDiaryArtist, type NotionDiaryEntry } from '@/data/notion-diary'
 import type { MediaCategory } from '@/media'
 
 interface Props {
   entry: NotionDiaryEntry
-  category: MediaCategory | 'tv'
+  category: MediaCategory | 'tv' | 'workout'
   headingLevel?: 2 | 3
 }
 
@@ -15,6 +16,7 @@ const isMusic = category === 'music'
 const isPodcast = category === 'podcast'
 const isReading = category === 'reading'
 const isVideo = category === 'movie' || category === 'tv'
+const isWorkout = category === 'workout'
 const track = entry.audio?.tracks?.[0]
 const hasAudio = Boolean(track?.url)
 
@@ -112,6 +114,15 @@ function musicArtistHref(artist: NotionDiaryArtist) {
 function readingDuration(entry: NotionDiaryEntry) {
   return formatDuration(entry.metrics?.['阅读时长'])
 }
+
+function workoutIcon(entry: NotionDiaryEntry) {
+  const value = entry.tags.find(tag => ['跑步', '步行', '骑行'].includes(tag))
+  return value === '跑步' ? 'running' : value === '步行' ? 'walking' : value === '骑行' ? 'cycling' : 'other'
+}
+
+function workoutMeta(entry: NotionDiaryEntry) {
+  return [entry.card?.subtitle, entry.card?.extra, entry.card?.description].filter(Boolean).join(' · ')
+}
 ---
 
 <article
@@ -162,6 +173,14 @@ function readingDuration(entry: NotionDiaryEntry) {
             >
               <span class="i-lucide-play" aria-hidden="true" />
             </button>
+          )}
+        </div>
+      ) : isWorkout ? (
+        <div class="media-work__poster media-work__poster--workout">
+          {entry.card?.cover ? (
+            <img src={entry.card.cover} alt="" loading="lazy" />
+          ) : (
+            <span class="media-work__health-icon"><HealthIcon name={workoutIcon(entry)} /></span>
           )}
         </div>
       ) : (
@@ -246,6 +265,23 @@ function readingDuration(entry: NotionDiaryEntry) {
                   ) : entry.card.subtitle}
                 </p>
               )}
+            </>
+          ) : isWorkout ? (
+            <>
+              <div class="media-work__title-row">
+                <HeadingTag class="media-work__title">
+                  {entryTitleHref(entry) ? (
+                    <a href={entryTitleHref(entry)} target="_blank" rel="noopener noreferrer">{entryTitle(entry)}</a>
+                  ) : entryTitle(entry)}
+                </HeadingTag>
+                {entry.location?.gpxUrl && (
+                  <a href={entry.location.gpxUrl} class="media-work__source media-work__source--inline" aria-label="在地图查看运动轨迹" title="查看轨迹">
+                    <HealthIcon name="route" />
+                  </a>
+                )}
+              </div>
+              <p class="media-work__meta"><time datetime={entry.date}>{entry.date}</time></p>
+              {workoutMeta(entry) && <p class="media-work__text">{workoutMeta(entry)}</p>}
             </>
           ) : isVideo ? (
             <>
@@ -362,6 +398,28 @@ function readingDuration(entry: NotionDiaryEntry) {
   .media-work--podcast .media-work__poster img {
     aspect-ratio: 1;
     background: #f7f2e8;
+  }
+
+  .media-work__poster--workout {
+    display: grid;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: .25rem;
+    background: color-mix(in srgb, var(--color-inline) 78%, var(--sb-accent));
+    color: var(--sb-accent);
+    box-shadow: 0 0 0 1px var(--color-border);
+  }
+
+  .media-work__poster--workout img {
+    aspect-ratio: 1;
+  }
+
+  .media-work__health-icon {
+    display: grid;
+    width: 2.4rem;
+    height: 2.4rem;
+    place-items: center;
+    font-size: 2rem;
   }
 
   .media-work__play {

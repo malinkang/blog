@@ -12,6 +12,10 @@ import {
   type HealthWorkout,
   type NotionHealthSnapshot,
 } from '@/data/notion-health'
+import healthRoutesData from '../../../../data/notion-health-routes.json'
+
+const healthRoutes =
+  (healthRoutesData as { routes?: Record<string, { segments?: unknown[] }> }).routes ?? {}
 
 function timestampOr(value: string | undefined, fallback: string) {
   return value && !Number.isNaN(Date.parse(value)) ? value : fallback
@@ -69,7 +73,16 @@ function workoutEntry(workout: HealthWorkout): NotionDiaryEntry {
       ...(workout.category ? { status: workout.category } : {}),
       category: '运动',
       url: workout.notionUrl,
+      ...(workout.cover ? { cover: workout.cover } : {}),
     },
+    ...(Array.isArray(healthRoutes[workout.id]?.segments) &&
+    healthRoutes[workout.id]!.segments!.length > 0
+      ? {
+          location: {
+            gpxUrl: `/map/${workout.date.slice(0, 4)}/${workout.date.slice(5, 7)}/?route=health:${workout.id}`,
+          },
+        }
+      : {}),
   }
 }
 
@@ -110,7 +123,8 @@ function sleepEntry(night: HealthSleep): NotionDiaryEntry {
     type: 'sleep',
     notionPageId: night.id,
     date: night.date,
-    timestamp: timestampOr(night.end, `${night.date}T07:00:00+08:00`),
+    timestamp: timestampOr(night.start, timestampOr(night.end, `${night.date}T07:00:00+08:00`)),
+    ...(night.end ? { endTimestamp: night.end } : {}),
     title: '睡眠',
     ...(summary ? { summary } : {}),
     tags: ['睡眠', '健康'],

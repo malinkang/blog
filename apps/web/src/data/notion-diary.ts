@@ -73,6 +73,75 @@ function readStoredNotionDiary(): NotionDiaryEntry[] {
   }
 }
 
+function togglWorkoutKind(entry: NotionDiaryEntry) {
+  const text = [entry.title, entry.summary, ...entry.tags].filter(Boolean).join(' ')
+  if (/骑行|骑车|单车|自行车/.test(text)) return 'cycling'
+  if (/跑步|跑步机|慢跑|快跑/.test(text)) return 'running'
+  if (/步行|走路|散步/.test(text)) return 'walking'
+  return undefined
+}
+
+function interval(entry: Pick<NotionDiaryEntry, 'timestamp' | 'endTimestamp'>) {
+  const start = Date.parse(entry.timestamp)
+  const end = Date.parse(entry.endTimestamp ?? entry.timestamp)
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start
+    ? ([start, end] as const)
+    : undefined
+}
+
+function overlaps(
+  first: readonly [number, number],
+  second: readonly [number, number],
+  minimumRatio = 0.35,
+) {
+  const overlap = Math.max(0, Math.min(first[1], second[1]) - Math.max(first[0], second[0]))
+  const shorter = Math.max(1, Math.min(first[1] - first[0], second[1] - second[0]))
+  return overlap / shorter >= minimumRatio
+}
+
+function dedupeHealthDuplicates(entries: NotionDiaryEntry[]) {
+  const healthWorkouts = entries.filter(
+    (entry) => entry.source === 'health' && entry.type === 'workout',
+  )
+  const healthSleep = entries.filter((entry) => entry.source === 'health' && entry.type === 'sleep')
+  const hidden = new Set<string>()
+
+  for (const entry of entries) {
+    if (entry.source !== 'toggl' || entry.type !== 'time') continue
+    const workoutKind = togglWorkoutKind(entry)
+    const entryInterval = interval(entry)
+    if (workoutKind && entryInterval) {
+      const matched = healthWorkouts.some(
+        (workout) =>
+          workout.tags.some(
+            (tag) =>
+              (workoutKind === 'running' && tag === '跑步') ||
+              (workoutKind === 'walking' && tag === '步行') ||
+              (workoutKind === 'cycling' && tag === '骑行'),
+          ) &&
+          workout.date === entry.date &&
+          interval(workout) &&
+          overlaps(entryInterval, interval(workout)!),
+      )
+      if (matched) hidden.add(entry.id)
+      continue
+    }
+
+    if (
+      !/睡眠|睡觉|就寝|起床/.test([entry.title, entry.summary, ...entry.tags].join(' ')) ||
+      !entryInterval
+    )
+      continue
+    const matched = healthSleep.some((night) => {
+      const nightInterval = interval(night)
+      return nightInterval && overlaps(entryInterval, nightInterval, 0.5)
+    })
+    if (matched) hidden.add(entry.id)
+  }
+
+  return entries.filter((entry) => !hidden.has(entry.id))
+}
+
 let cachedNotionDiary: NotionDiaryEntry[] | undefined
 
 export function readNotionDiary(): NotionDiaryEntry[] {
@@ -87,7 +156,7 @@ export function readNotionDiary(): NotionDiaryEntry[] {
       const key = `${bookPageId}|${entry.date}`
       dailyReading.set(key, (dailyReading.get(key) ?? 0) + seconds)
     }
-    cachedNotionDiary = entries
+    cachedNotionDiary = dedupeHealthDuplicates(entries)
       .map((entry) => {
         if (entry.type !== 'reading' || !entry.notionPageId) return entry
         const daily = dailyReading.get(`${entry.notionPageId}|${entry.date}`)

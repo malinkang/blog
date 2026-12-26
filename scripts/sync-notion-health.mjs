@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 
 import {
   normalizeHealthSnapshot,
@@ -24,6 +26,42 @@ const recordLimit = Number.parseInt(
   10,
 )
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+
+async function cacheWorkoutCover(url, pageId) {
+  if (!url) return undefined
+  const parsed = new URL(url)
+  const hash = createHash('sha256')
+    .update(`health:${parsed.origin}${parsed.pathname}`)
+    .digest('hex')
+    .slice(0, 24)
+  const filename = `${hash}.webp`
+  const directory = join(root, 'apps/web/public/notion-diary/covers')
+  const absolutePath = join(directory, filename)
+  const publicPath = `/notion-diary/covers/${filename}`
+  try {
+    await readFile(absolutePath)
+    return publicPath
+  } catch {
+    // Download below on a cache miss.
+  }
+
+  const proxy = pageId
+    ? `https://www.notion.com/image/${encodeURIComponent(url)}?table=block&id=${encodeURIComponent(pageId)}&cache=v2&width=480`
+    : url
+  let response = await fetch(proxy, { signal: AbortSignal.timeout(30_000) })
+  if (!response.ok && proxy !== url) {
+    response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+  }
+  if (!response.ok) throw new Error(`运动封面下载失败 ${response.status}`)
+  const body = await sharp(Buffer.from(await response.arrayBuffer()))
+    .rotate()
+    .resize({ width: 240, withoutEnlargement: true })
+    .webp({ quality: 75, effort: 4 })
+    .toBuffer()
+  await mkdir(directory, { recursive: true })
+  await writeFile(absolutePath, body)
+  return publicPath
+}
 
 function positiveInteger(value, fallback) {
   const parsed = Number.parseInt(value ?? '', 10)
@@ -154,8 +192,20 @@ const [workoutTypePages, workoutPages, sleepPages, weightPages] = await Promise.
 const workoutTypeNames = new Map(
   workoutTypePages.map((page) => [page.id, propertyText(page.properties?.['标题'])]),
 )
-const workouts = workoutPages.map((page) =>
-  normalizeWorkout(page, workoutTypeNames, config.timezone),
+const workouts = await Promise.all(
+  workoutPages.map(async (page) => {
+    const workout = normalizeWorkout(page, workoutTypeNames, config.timezone)
+    if (!workout.coverUrl) return workout
+    try {
+      const cover = await cacheWorkoutCover(workout.coverUrl, page.id)
+      const { coverUrl, ...rest } = workout
+      return { ...rest, cover }
+    } catch (error) {
+      console.warn(`[health] 运动封面不可用 ${page.id}: ${error.message}`)
+      const { coverUrl, ...rest } = workout
+      return rest
+    }
+  }),
 )
 const sleepRecords = sleepPages.map((page) => normalizeSleep(page, config.timezone))
 const snapshot = normalizeHealthSnapshot({

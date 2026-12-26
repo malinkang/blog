@@ -97,6 +97,23 @@ export function notionPageUrl(page) {
   return page.url || `https://www.notion.so/${String(page.id ?? '').replaceAll('-', '')}`
 }
 
+function fileUrl(file) {
+  if (!file) return undefined
+  if (file.type === 'external') return file.external?.url
+  if (file.type === 'file') return file.file?.url
+  return file.url
+}
+
+function pageCover(page) {
+  const properties = page.properties ?? {}
+  const property = Object.entries(properties).find(
+    ([name, value]) =>
+      ['封面', '海报', '图片', '相册', 'cover', 'poster', 'image'].includes(name) &&
+      value?.type === 'files',
+  )?.[1]
+  return fileUrl(property?.files?.[0]) ?? fileUrl(page.cover)
+}
+
 export function normalizeWorkout(page, workoutTypeNames, timezone) {
   const properties = page.properties ?? {}
   const names = propertyRelationIds(properties['运动类型'])
@@ -131,6 +148,7 @@ export function normalizeWorkout(page, workoutTypeNames, timezone) {
     ...(averageHeartRate !== undefined ? { averageHeartRate } : {}),
     ...(maxHeartRate !== undefined ? { maxHeartRate } : {}),
     ...(calories !== undefined ? { calories } : {}),
+    ...(pageCover(page) ? { coverUrl: pageCover(page) } : {}),
     notionUrl: notionPageUrl(page),
   }
 }
