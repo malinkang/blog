@@ -310,24 +310,28 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
     return category ? [{ entry, category }] : []
   })
   const countFor = (category: MediaCategory) =>
-    mediaEntries.filter(item => item.category === category).length
-  const mediaPhotos = [...new Set(
-    mediaEntries
-      .filter(item => item.category === 'movie')
-      .map(item => item.entry.card?.cover)
-      .filter((cover): cover is string => Boolean(cover)),
-  )]
-  const musicCovers = [...new Set(
-    mediaEntries
-      .filter(item => item.category === 'music')
-      .flatMap(item => [item.entry.audio?.tracks?.[0]?.cover, item.entry.card?.cover])
-      .filter((cover): cover is string => Boolean(cover)),
-  )]
+    mediaEntries.filter((item) => item.category === category).length
+  const mediaPhotos = [
+    ...new Set(
+      mediaEntries
+        .filter((item) => item.category === 'movie')
+        .map((item) => item.entry.card?.cover)
+        .filter((cover): cover is string => Boolean(cover)),
+    ),
+  ]
+  const musicCovers = [
+    ...new Set(
+      mediaEntries
+        .filter((item) => item.category === 'music')
+        .flatMap((item) => [item.entry.audio?.tracks?.[0]?.cover, item.entry.card?.cover])
+        .filter((cover): cover is string => Boolean(cover)),
+    ),
+  ]
   cards.push({
     path: '/media/',
     card: {
       title: MEDIA_TEXT.heading,
-      detail: `${countFor('movie')} 部作品 ${countFor('music')} 首歌 ${countFor('reading')} 本书 ${countFor('podcast')} 期播客`,
+      detail: `${countFor('movie')} 部电影 ${countFor('tv')} 部电视剧 ${countFor('music')} 首歌 ${countFor('reading')} 本书 ${countFor('podcast')} 期播客`,
       panel: mediaPhotos.length ? { kind: 'posters', photos: mediaPhotos.slice(0, 6) } : undefined,
     },
   })
@@ -336,9 +340,7 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
     card: {
       title: `${MEDIA_TEXT.heading}\n音乐`,
       detail: `${countFor('music')} 首歌`,
-      panel: musicCovers.length
-        ? { kind: 'covers', photos: musicCovers.slice(0, 9) }
-        : undefined,
+      panel: musicCovers.length ? { kind: 'covers', photos: musicCovers.slice(0, 9) } : undefined,
     },
   })
   for (const category of mediaCategories) {
@@ -347,9 +349,10 @@ async function loadPageCards(): Promise<Array<{ path: string; card: PageCard }>>
       path: `/media/${category.value}/`,
       card: {
         title: `${MEDIA_TEXT.heading}\n${category.label}`,
-        detail: category.value === 'podcast'
-          ? `${countFor(category.value)} 期播客`
-          : `${countFor(category.value)} 条记录`,
+        detail:
+          category.value === 'podcast'
+            ? `${countFor(category.value)} 期播客`
+            : `${countFor(category.value)} 条记录`,
       },
     })
   }
