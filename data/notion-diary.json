@@ -57,6 +57,48 @@
     }
   },
   {
+    "id": "music:44386019-c92c-81fb-a9cd-fe7d026abbe8",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44386019-c92c-81fb-a9cd-fe7d026abbe8",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-27",
+    "timestamp": "2026-12-27T08:11:00.000+00:00",
+    "title": "小熊(依然依然)",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/6842899846",
+    "links": {
+      "notion": "https://app.notion.com/p/44386019c92c81fba9cdfe7d026abbe8"
+    },
+    "card": {
+      "title": "小熊(依然依然)",
+      "cover": "/notion-diary/covers/7f61122256990d74efe89770.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/6842899846"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "小熊(依然依然)",
+          "artist": "金志文",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/346680a9-b3e6-43ad-bd6b-2a0b11445fff/%E5%B0%8F%E7%86%8A%28%E4%BE%9D%E7%84%B6%E4%BE%9D%E7%84%B6%29.m4a",
+          "artists": [
+            {
+              "name": "金志文",
+              "appleUrl": "https://music.apple.com/cn/artist/%E9%87%91%E5%BF%97%E6%96%87/638034749",
+              "neteaseUrl": "https://music.163.com/#/artist?id=166014"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/2e1f999b05a6dd8597273af6.lrc",
+          "notionPageId": "44386019-c92c-81fb-a9cd-fe7d026abbe8"
+        }
+      ]
+    }
+  },
+  {
     "id": "weread:442dab5d-791f-81e3-acad-c6e3d4f230f1",
     "source": "weread",
     "type": "reading-log",
@@ -215794,6 +215836,7 @@
           "artists": [
             {
               "name": "金志文",
+              "appleUrl": "https://music.apple.com/cn/artist/%E9%87%91%E5%BF%97%E6%96%87/638034749",
               "neteaseUrl": "https://music.163.com/#/artist?id=166014"
             }
           ],
