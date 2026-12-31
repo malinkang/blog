@@ -163,6 +163,19 @@ button {
   width: 100%;
   min-height: 22rem;
 }
+.sb-prose .sb-markmap__fallback {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  color: var(--sb-muted);
+  background: var(--sb-soft);
+  border-radius: 8px;
+  font: 13px/1.6 var(--sb-mono);
+  white-space: pre-wrap;
+}
+.sb-prose .sb-markmap.is-rendered .sb-markmap__fallback {
+  display: none;
+}
 .sb-prose .sb-markmap figcaption {
   margin: 8px 4px 0;
   color: var(--sb-muted);

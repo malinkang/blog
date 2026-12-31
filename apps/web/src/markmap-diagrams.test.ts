@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import { markmapFigure, remarkMarkmap } from './markmap-diagrams.ts'
 
 describe('markmap diagrams', () => {
-  it('renders a markmap container and loads the autoloader once', () => {
-    const first = markmapFigure('# Root\n## Child', '思维导图', 1, true)
+  it('renders a markmap container with a visible fallback source', () => {
+    const first = markmapFigure('# Root\n## Child', '思维导图', 1)
     const second = markmapFigure('# Another', null, 2)
     expect(first).toContain('class="markmap"')
     expect(first).toContain('type="text/template"')
-    expect(first).toContain('markmap-autoloader@0.18.12')
+    expect(first).toContain('data-markmap')
+    expect(first).toContain('sb-markmap__fallback')
     expect(second).not.toContain('markmap-autoloader@0.18.12')
   })
 
