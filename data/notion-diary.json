@@ -34,6 +34,258 @@
     }
   },
   {
+    "id": "music:44686019-c92c-8140-b755-e8ddc37a199a",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-8140-b755-e8ddc37a199a",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:36:00.000+00:00",
+    "title": "漫步人生路",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1444207079",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c8140b755e8ddc37a199a"
+    },
+    "card": {
+      "title": "漫步人生路",
+      "cover": "/notion-diary/covers/6e432f69f6fb67c635904f5e.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1444207079"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "漫步人生路",
+          "artist": "邓丽君",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/26b49540-ac81-4c65-a144-8ce306ca94a6/%E6%BC%AB%E6%AD%A5%E4%BA%BA%E7%94%9F%E8%B7%AF.m4a",
+          "artists": [
+            {
+              "name": "邓丽君",
+              "appleUrl": "https://music.apple.com/cn/artist/%E9%82%93%E4%B8%BD%E5%90%9B/137320901",
+              "neteaseUrl": "https://music.163.com/#/artist?id=7570"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/0fbf84f81c917f8a6d1c5b1a.lrc",
+          "notionPageId": "44686019-c92c-8140-b755-e8ddc37a199a"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44686019-c92c-814d-92b7-d707dfd997c1",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-814d-92b7-d707dfd997c1",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:35:00.000+00:00",
+    "title": "红玫瑰",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1443352461",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c814d92b7d707dfd997c1"
+    },
+    "card": {
+      "title": "红玫瑰",
+      "cover": "/notion-diary/covers/e68d58c652f8e34b0b6d55d6.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1443352461"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "红玫瑰",
+          "artist": "陈奕迅",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/ea6d2504-0186-4b4a-8935-e4e742a64ccf/%E7%BA%A2%E7%8E%AB%E7%91%B0.m4a",
+          "artists": [
+            {
+              "name": "陈奕迅",
+              "appleUrl": "https://music.apple.com/cn/artist/%E9%99%88%E5%A5%95%E8%BF%85/137938148",
+              "neteaseUrl": "https://music.163.com/#/artist?id=2116"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/2a9907817d60de84220a01ed.lrc",
+          "notionPageId": "44686019-c92c-814d-92b7-d707dfd997c1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44686019-c92c-815b-bd2a-fa7969534b4c",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-815b-bd2a-fa7969534b4c",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:35:00.000+00:00",
+    "title": "落叶归根",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1691044819",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c815bbd2afa7969534b4c"
+    },
+    "card": {
+      "title": "落叶归根",
+      "cover": "/notion-diary/covers/6f111fd52a50de73c05498bd.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1691044819"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "落叶归根",
+          "artist": "王力宏",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/89146faf-3f60-4478-b3ba-15b2c2bc464c/%E8%90%BD%E5%8F%B6%E5%BD%92%E6%A0%B9.m4a",
+          "artists": [
+            {
+              "name": "王力宏",
+              "appleUrl": "https://music.apple.com/cn/artist/%E7%8E%8B%E5%8A%9B%E5%AE%8F/117741179",
+              "neteaseUrl": "https://music.163.com/#/artist?id=5346"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/8daac0cc979389fca6c5b898.lrc",
+          "notionPageId": "44686019-c92c-815b-bd2a-fa7969534b4c"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44686019-c92c-816c-96ac-c5ba01524d58",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-816c-96ac-c5ba01524d58",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:35:00.000+00:00",
+    "title": "我好想你",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1480717221",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c816c96acc5ba01524d58"
+    },
+    "card": {
+      "title": "我好想你",
+      "cover": "/notion-diary/covers/8aa870a4d056a559e12a15c6.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1480717221"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "我好想你",
+          "artist": "苏打绿",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/7107993f-19c6-4d90-90fe-6974e8077483/%E6%88%91%E5%A5%BD%E6%83%B3%E4%BD%A0.m4a",
+          "artists": [
+            {
+              "name": "苏打绿",
+              "appleUrl": "https://music.apple.com/cn/artist/%E8%8B%8F%E6%89%93%E7%BB%BF/345954909",
+              "neteaseUrl": "https://music.163.com/#/artist?id=12707"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/0362b9975bbc2652aaa3338a.lrc",
+          "notionPageId": "44686019-c92c-816c-96ac-c5ba01524d58"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44686019-c92c-819d-be56-e368ef7589a8",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-819d-be56-e368ef7589a8",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:35:00.000+00:00",
+    "title": "山丘",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1087283788",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c819dbe56e368ef7589a8"
+    },
+    "card": {
+      "title": "山丘",
+      "cover": "/notion-diary/covers/9b7e9aad87bb5aa278e92bc6.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1087283788"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "山丘",
+          "artist": "李宗盛",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/425b0fb1-8aa2-4d4d-9410-282566e62849/%E5%B1%B1%E4%B8%98.m4a",
+          "artists": [
+            {
+              "name": "李宗盛",
+              "appleUrl": "https://music.apple.com/cn/artist/%E6%9D%8E%E5%AE%97%E7%9B%9B/152417293",
+              "neteaseUrl": "https://music.163.com/#/artist?id=3683"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/27d17208e9731f98464c2d47.lrc",
+          "notionPageId": "44686019-c92c-819d-be56-e368ef7589a8"
+        }
+      ]
+    }
+  },
+  {
+    "id": "music:44686019-c92c-81c2-b596-dc6bcbb3c158",
+    "source": "music",
+    "type": "music",
+    "notionPageId": "44686019-c92c-81c2-b596-dc6bcbb3c158",
+    "notionDataSourceId": "be586019-c92c-826a-9678-871fc4d8f16e",
+    "date": "2026-12-30",
+    "timestamp": "2026-12-30T13:35:00.000+00:00",
+    "title": "无人知晓",
+    "tags": [
+      "音乐"
+    ],
+    "url": "https://music.apple.com/cn/song/1534005710",
+    "links": {
+      "notion": "https://app.notion.com/p/44686019c92c81c2b596dc6bcbb3c158"
+    },
+    "card": {
+      "title": "无人知晓",
+      "cover": "/notion-diary/covers/d5867cdd7365700b9991c3be.webp",
+      "category": "音乐",
+      "url": "https://music.apple.com/cn/song/1534005710"
+    },
+    "audio": {
+      "mode": "direct",
+      "tracks": [
+        {
+          "name": "无人知晓",
+          "artist": "田馥甄",
+          "url": "https://prod-files-secure.s3.us-west-2.amazonaws.com/d876c581-1ef0-4450-b247-bbd83cf1215c/2398e108-d0b0-4ad5-bc5a-160ce98ddcfc/%E6%97%A0%E4%BA%BA%E7%9F%A5%E6%99%93.m4a",
+          "artists": [
+            {
+              "name": "田馥甄",
+              "appleUrl": "https://music.apple.com/cn/artist/%E7%94%B0%E9%A6%A5%E7%94%84/417691809",
+              "neteaseUrl": "https://music.163.com/#/artist?id=9548"
+            }
+          ],
+          "lrc": "/notion-diary/music-lyrics/08f21ff7457453f4ad94cc3f.lrc",
+          "notionPageId": "44686019-c92c-81c2-b596-dc6bcbb3c158"
+        }
+      ]
+    }
+  },
+  {
     "id": "toggl:44686019-c92c-817f-85e3-db8677960e43",
     "source": "toggl",
     "type": "time",
