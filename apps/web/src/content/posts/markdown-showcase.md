@@ -1,16 +1,172 @@
 ---
-title: "Markdown 全样式测试"
+title: 'Markdown 全样式测试'
 link: markdown-showcase
-description: "用于检查文章页面的 Markdown 排版、链接、代码、列表、表格和图片样式。"
-pubDate: "2026-12-24T11:00:00+08:00"
-ogImage: "https://images.unsplash.com/photo-1773398348702-500c3d26a6c1?q=80&w=2071&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
+description: '用于检查文章页面的 Markdown 排版、GitHub 风格热力图、数据图表，以及音乐、图书、播客与影视嵌入样式。'
+pubDate: '2026-12-24T11:00:00+08:00'
+ogImage: 'https://images.unsplash.com/photo-1773398348702-500c3d26a6c1?q=80&w=2071&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D'
 ---
 
-这是一篇用于验收排版的测试文章，下面覆盖常见的 Markdown 和 GFM 写法。
+这是一篇用于验收排版与富媒体嵌入能力的测试文章，覆盖常见 Markdown / GFM 写法，以及面向年终总结的 GitHub 风格热力图、区间数据图表，和音乐、图书、播客、影视正文嵌入卡片。
+
+## GitHub 风格热力图（Notion JSON）
+
+热力图直接读取由 Notion 同步生成的 JSON 数据（默认 `/embeds/activity.json`，也支持通过 `src` 指定任意自定义 JSON）。在写年终总结时，可以直接用 `year: 2026` 固定展示全年，或用 `from` / `to` 划定任意起止日期区间，开启 `controls: true` 后还支持在页面上切换年份、自选日期或在格子上直接拖拽划区间。
+
+### 2026 全年综合活跃热力图（支持划区间与年份切换）
+
+```heatmap
+title: 2026 全年综合记录热力图
+subtitle: 聚合阅读、运动、时间记录、听歌、播客与观影数据
+metric: all
+year: 2026
+theme: github
+controls: true
+caption: 数据来源 /embeds/activity.json · 支持快捷切换年份、自选起止日期或拖拽格子划选子区间
+```
+
+### 2026 微信读书阅读热力图（固定年度区间）
+
+```heatmap
+title: 2026 微信读书阅读热力图
+metric: reading
+year: 2026
+theme: spring
+```
+
+### 自定义起止区间：2026 下半年跑步热力图
+
+```heatmap
+title: 2026 下半年跑步热力图
+subtitle: 通过 from / to 精确划定 2026-07-01 至 2026-12-31 区间
+metric: running
+from: 2026-07-01
+to: 2026-12-31
+theme: shire
+```
+
+## 数据图表（支持区间筛选）
+
+图表直接读取 `/embeds/charts.json`（同样支持自定义 `src` JSON），提供柱状图 `bar`、折线图 `line`、面积图 `area`、横向排行 `hbar` 和环形图 `donut`，并支持按 `year`、`from`、`to`、`range` 划定统计区间。
+
+### 柱状图：2026 月度跑步里程
+
+```chart
+type: bar
+title: 2026 月度跑步里程
+dataset: workout
+metric: km
+kind: running
+year: 2026
+groupBy: month
+color: spring
+controls: true
+```
+
+### 面积折线图：2026 体重变化趋势
+
+```chart
+type: area
+title: 2026 体重变化趋势
+dataset: weight
+year: 2026
+color: shire
+```
+
+### 折线图：2026 月均睡眠时长
+
+```chart
+type: line
+title: 2026 月均睡眠时长
+dataset: sleep
+metric: hours
+year: 2026
+groupBy: month
+color: blue
+```
+
+### 横向条形图：2026 Toggl 时间投入分类 Top 8
+
+```chart
+type: hbar
+title: 2026 时间投入分类 Top 8
+dataset: toggl
+year: 2026
+limit: 8
+color: autumn
+```
+
+### 环形图：2026 影音书记录构成
+
+```chart
+type: donut
+title: 2026 影音书记录构成
+dataset: media
+year: 2026
+```
+
+## 音乐、图书、播客与影视嵌入
+
+文章正文支持直接用 `music`、`book`、`podcast`、`movie`、`tv`、`media` 代码块嵌入 Notion 同步的影音书卡片。音乐与播客卡片内置站内播放按钮，点击后会直接联动页面底部的全站持久化播放器。
+
+### 嵌入单曲（支持站内直连播放）
+
+```music
+query: 漫步人生路
+note: 2026 年通勤路上循环最多的一首老歌，旋律一响整个人就松弛下来。
+```
+
+### 嵌入图书（含阅读时长与进度条）
+
+```book
+query: 只是为了好玩
+note: 重读 Linus 的自传，开源世界最动人的依然是单纯的好奇心与创造欲。
+```
+
+### 嵌入播客单集（支持站内直连播放）
+
+```podcast
+query: 年度亏损复盘
+note: 年末复盘投资纪律时听完的一期节目，提醒自己保持耐心、远离追高。
+```
+
+### 嵌入电影（含豆瓣评分与短评）
+
+```movie
+query: 给阿嬷的情书
+note: 2026 年看过最温柔也最催泪的一部电影，平淡日常里藏着沉甸甸的爱。
+```
+
+### 2026 年度高分电影网格（自动按年份与评分筛选）
+
+```media
+heading: 2026 年度高分电影精选
+category: movie
+year: 2026
+sort: rating
+limit: 4
+layout: grid
+```
+
+### 年度跨品类精选（动态读取 `/embeds/media/all.json`）
+
+```media
+heading: 2026 年度书影音播客四选
+client: true
+layout: grid
+items:
+  - category: music
+    query: 红玫瑰
+  - category: book
+    query: 猫鱼
+  - category: podcast
+    query: 东北往事
+  - category: tv
+    query: 爱情公寓2
+```
 
 ## 基础文字样式
 
-普通文字可以包含[行内链接](https://thirdshire.com/)、[站内文章](/notion-token/)、自动链接 <https://example.com>、`行内 code`、*斜体*、**加粗**、***粗斜体***、~~删除线~~ 和 ~~**带强调的删除线**~~。
+普通文字可以包含[行内链接](https://thirdshire.com/)、[站内文章](/notion-token/)、自动链接 <https://example.com>、`行内 code`、_斜体_、**加粗**、_**粗斜体**_、~~删除线~~ 和 ~~**带强调的删除线**~~。
 
 也可以使用参考式链接，跳转到[第三夏尔][thirdshire]，或者查看[项目仓库][repo]。
 
@@ -55,6 +211,8 @@ ogImage: "https://images.unsplash.com/photo-1773398348702-500c3d26a6c1?q=80&w=20
 
 - [x] 检查页面标题
 - [x] 检查目录跳转
+- [x] 检查热力图与图表区间筛选
+- [x] 检查音乐、图书、播客、影视正文嵌入
 - [ ] 检查移动端折叠目录
 
 ## 代码
@@ -101,18 +259,18 @@ pnpm run build
 
 ## 表格
 
-| 写法 | 示例 | 用途 |
-| :--- | :---: | ---: |
-| 链接 | `[文字](https://example.com)` | 跳转页面 |
-| 加粗 | `**文字**` | 强调重点 |
-| 行内代码 | `` `code` `` | 展示短代码 |
-| 删除线 | `~~文字~~` | 标记已移除内容 |
+| 写法     |             示例              |           用途 |
+| :------- | :---------------------------: | -------------: |
+| 链接     | `[文字](https://example.com)` |       跳转页面 |
+| 加粗     |          `**文字**`           |       强调重点 |
+| 行内代码 |         `` `code` ``          |     展示短代码 |
+| 删除线   |          `~~文字~~`           | 标记已移除内容 |
 
 ## 图片
 
 下面这张图片使用站点自带资源，测试图片宽度、圆角和上下间距。
 
-![Shirebook 印章](/shirebook/seal-ink.webp "站点印章")
+![Shirebook 印章](/shirebook/seal-ink.webp '站点印章')
 
 ## 分隔线与脚注
 

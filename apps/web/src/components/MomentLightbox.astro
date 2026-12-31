@@ -24,7 +24,7 @@ import MomentLightboxMedia from '@/components/MomentLightboxMedia.astro'
     const lightboxItems = [
       ...document.querySelectorAll<HTMLElement>('[data-lightbox-item]'),
       ...[...document.querySelectorAll<HTMLElement>('.article-content img')]
-        .filter(image => !image.closest('[data-lightbox-item]')),
+        .filter(image => !image.closest('[data-lightbox-item], .sb-embed')),
     ]
     let lightboxIndex = 0
 
