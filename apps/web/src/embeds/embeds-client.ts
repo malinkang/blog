@@ -18,6 +18,7 @@ import {
   type ResolvedDateRange,
 } from '@/embeds/embed-core'
 import { isNotionPlaybackUrl } from '@/notion-playback'
+import { bindAudioTimestampSeeking } from '@/audio-timestamps'
 
 const jsonCache = new Map<string, Promise<unknown>>()
 
@@ -1088,6 +1089,7 @@ async function mountInlineAPlayers(
       lrcType: hasLyrics ? 3 : 0,
       audio: audioList,
     })
+    bindAudioTimestampSeeking(player)
 
     activeInlineAPlayers.add(player)
     localInstances.push(player)

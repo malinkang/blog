@@ -54,7 +54,84 @@ export function rehypePostImages() {
         }
       }
     }
+
+    wrapImageGalleries(tree)
   }
+}
+
+function wrapImageGalleries(tree) {
+  if (!Array.isArray(tree.children)) return
+
+  const children = tree.children
+  const nextChildren = []
+  let index = 0
+  while (index < children.length) {
+    const block = children[index]
+    const blockImages = getStandaloneImages(block)
+    if (!blockImages) {
+      nextChildren.push(block)
+      index += 1
+      continue
+    }
+
+    const run = []
+    while (index < children.length) {
+      const images = getStandaloneImages(children[index])
+      if (!images) break
+      run.push(...images)
+      index += 1
+    }
+
+    if (run.length < 2) {
+      nextChildren.push(block)
+      continue
+    }
+
+    nextChildren.push({
+      type: 'element',
+      tagName: 'div',
+      properties: { className: ['sb-image-gallery'], 'data-image-gallery': true },
+      children: run.map((image) => ({
+        type: 'element',
+        tagName: 'figure',
+        properties: { className: ['sb-image-gallery__item'] },
+        children: [image],
+      })),
+    })
+  }
+  tree.children = nextChildren
+}
+
+function getStandaloneImages(node) {
+  if (node?.type !== 'element' || node.tagName !== 'p' || !Array.isArray(node.children)) {
+    return null
+  }
+
+  const images = node.children.filter((child) => child.type === 'element')
+  if (images.length === 0 || images.some((child) => !isImageElement(child))) {
+    return null
+  }
+
+  return node.children.every((child) =>
+    child.type === 'text' ? /^\s*$/.test(child.value) : isImageElement(child),
+  )
+    ? images
+    : null
+}
+
+function isImageElement(node) {
+  if (node?.type !== 'element') return false
+  if (node.tagName === 'img') return true
+  if (node.tagName !== 'a') return false
+
+  const meaningfulChildren = (node.children ?? []).filter(
+    (child) => !(child.type === 'text' && /^\s*$/.test(child.value)),
+  )
+  return (
+    meaningfulChildren.length === 1 &&
+    meaningfulChildren[0]?.type === 'element' &&
+    meaningfulChildren[0]?.tagName === 'img'
+  )
 }
 
 function* findImages(node) {

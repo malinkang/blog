@@ -147,6 +147,27 @@ button {
     padding-top: 24px;
   }
 }
+.sb-prose .sb-markmap {
+  margin: 1.4em 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--sb-line);
+  border-radius: 12px;
+  background: var(--sb-paper);
+}
+.sb-prose .sb-markmap .markmap {
+  min-height: 22rem;
+}
+.sb-prose .sb-markmap .markmap > svg {
+  display: block;
+  width: 100%;
+  min-height: 22rem;
+}
+.sb-prose .sb-markmap figcaption {
+  margin: 8px 4px 0;
+  color: var(--sb-muted);
+  font-size: 12px;
+}
 .sb-wrap {
   min-height: calc(100vh - 200px);
 }
@@ -2605,6 +2626,40 @@ a.sb-seal:hover {
 .sb-prose.article-content img:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 4px;
+}
+.sb-prose .sb-image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 10px;
+  margin: 1.4em 0;
+}
+.sb-prose .sb-image-gallery__item {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--sb-line);
+  border-radius: 10px;
+  background: var(--sb-soft);
+}
+.sb-prose .sb-image-gallery__item img {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  margin: 0;
+  object-fit: cover;
+  transition: transform 180ms ease;
+}
+.sb-prose .sb-image-gallery__item:hover img {
+  transform: scale(1.025);
+}
+@media (max-width: 640px) {
+  .sb-prose .sb-image-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .sb-prose .sb-image-gallery__item img {
+    height: 8.5rem;
+  }
 }
 
 /* Folded-corner NeoDB Card */

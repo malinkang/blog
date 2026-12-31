@@ -27,6 +27,7 @@ const hasTracks = allEntries.some((entry) => {
 )}
 
 <script>
+  import { bindAudioTimestampSeeking } from '@/audio-timestamps'
   import { isNotionPlaybackUrl } from '@/notion-playback'
 
   type PlaylistSource = 'music' | 'podcast'
@@ -375,6 +376,7 @@ const hasTracks = allEntries.some((entry) => {
           lrcType: 3,
           audio: tracks.map(toAPlayerTrack),
         })
+        bindAudioTimestampSeeking(player)
         if (player.lrc) {
           player.lrc.parse = (source: string) => parseLrc(source, getActiveSource(root) === 'podcast')
           if (player.lrc.switch) {

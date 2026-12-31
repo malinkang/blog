@@ -706,6 +706,21 @@
   place-items: center;
 }
 
+.sb-media-card__cover-status {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e99a1a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  box-shadow: 0 2px 8px rgba(80, 48, 5, 0.22);
+}
+
 .sb-media-card__cover.is-square {
   width: 88px;
   height: 88px;
@@ -958,6 +973,33 @@ a.sb-media-card__title:hover {
   transition:
     border-color 0.15s ease,
     color 0.15s ease;
+}
+
+.sb-media-card__link--icon {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+.sb-media-card__link-icon {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+}
+
+.sb-media-card__link-icon--notion {
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font-family: var(--sb-serif);
+  font-size: 0.74em;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .sb-media-card__link:hover {

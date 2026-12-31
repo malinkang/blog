@@ -7,6 +7,7 @@ import { apiData } from './src/data/api-data.ts'
 import { tripRedirects } from './src/data/trip-redirects.ts'
 import { remarkCarModel } from './src/car-model.ts'
 import { remarkEmbeds } from './src/embeds/remark-embeds.ts'
+import { remarkMarkmap } from './src/markmap-diagrams.ts'
 import { remarkMermaid } from './src/mermaid-diagrams.ts'
 import { devRewrites } from './src/dev-rewrites.ts'
 import { rehypePostImages } from './src/post-images.mjs'
@@ -58,6 +59,7 @@ export default defineConfig({
         remarkTripCovers,
         remarkCarModel,
         remarkMermaid,
+        remarkMarkmap,
         remarkEmbeds,
       ],
       rehypePlugins: [rehypePostImages],

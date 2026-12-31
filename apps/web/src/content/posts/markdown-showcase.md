@@ -282,6 +282,14 @@ pnpm run build
 
 ![Shirebook 印章](/shirebook/seal-ink.webp '站点印章')
 
+### 多图图库
+
+连续的图片会自动排成响应式图库，点击任意图片后可以在大图查看器中切换上一张和下一张。
+
+![Keep 权限设置](/posts/keep2notion/images/permissions1.jpg)
+![Keep 自动化操作](/posts/keep2notion/images/action2.jpg)
+![Keep 数据库设置](/posts/keep2notion/images/database.jpg)
+
 ## 分隔线与脚注
 
 上面是一张图片，下面使用分隔线分开内容。
@@ -307,6 +315,20 @@ pnpm run build
 flowchart LR
   A[写 Markdown] --> B[Astro 渲染]
   B --> C[浏览器验收]
+```
+
+## Markmap 思维导图
+
+Markmap 代码块会在文章中渲染为可缩放、可拖动的思维导图。
+
+```markmap
+# 2026 年终总结
+## 工作
+- 完成博客重构
+- 发布 Notion 数据嵌入
+## 生活
+- 旅行与运动
+- 音乐与播客
 ```
 
 ## 结尾

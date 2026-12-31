@@ -108,6 +108,10 @@ const fixtureCatalog: EmbedMediaItem[] = [
     rating: 9.1,
     extra: '2026 · 示例地区',
     status: '看过',
+    links: {
+      douban: 'https://movie.douban.com/subject/example',
+      notion: 'https://www.notion.so/example',
+    },
   },
 ]
 
@@ -251,6 +255,14 @@ describe('embed-core media resolution & rendering', () => {
     })
     expect(cardModeHtml).not.toContain('data-sb-aplayer')
     expect(cardModeHtml).toContain('data-music-play-id="music:sample-1"')
+  })
+
+  it('places watched status on the cover and uses source icons for movies', () => {
+    const html = renderMediaCollectionHtml([fixtureCatalog[3]!], { category: 'movie' })
+    expect(html).toContain('sb-media-card__cover-status')
+    expect(html).not.toContain('sb-media-card__badge--movie')
+    expect(html).toContain('sb-media-card__link-icon i-simple-icons-douban')
+    expect(html).toContain('sb-media-card__link-icon--notion')
   })
 
   it('transforms heatmap, chart, and media fences in remarkEmbeds', () => {

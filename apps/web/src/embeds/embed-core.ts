@@ -1435,6 +1435,17 @@ function buildMediaLinks(item: EmbedMediaItem): Array<{ label: string; href: str
   return links.slice(0, 3)
 }
 
+function renderMediaLinkHtml(link: { label: string; href: string }): string {
+  const icon =
+    link.label === 'Notion'
+      ? '<span class="sb-media-card__link-icon sb-media-card__link-icon--notion" aria-hidden="true">N</span>'
+      : link.label.startsWith('豆瓣')
+        ? '<span class="sb-media-card__link-icon i-simple-icons-douban" aria-hidden="true"></span>'
+        : ''
+  const iconOnly = Boolean(icon)
+  return `<a class="sb-media-card__link${iconOnly ? ' sb-media-card__link--icon' : ''}" href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(link.label)}" title="${escapeHtml(link.label)}">${icon}<span class="${iconOnly ? 'sr-only' : ''}">${escapeHtml(link.label)}</span>${iconOnly ? '' : ' ↗'}</a>`
+}
+
 export type InlineAPlayerTrack = {
   id: string
   source: 'music' | 'podcast'
@@ -1516,12 +1527,7 @@ function renderInlineAPlayerCardHtml(
   const trimmedDesc = descText.length > 140 ? `${descText.slice(0, 140).trimEnd()}…` : descText
   const linksHtml =
     links.length > 0
-      ? `<div class="sb-aplayer-card__links">${links
-          .map(
-            (link) =>
-              `<a class="sb-media-card__link" href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`,
-          )
-          .join('')}</div>`
+      ? `<div class="sb-aplayer-card__links">${links.map(renderMediaLinkHtml).join('')}</div>`
       : ''
   const footVisible = Boolean(trimmedDesc || metaBits.length > 0 || linksHtml)
 
@@ -1604,12 +1610,14 @@ export function renderSingleMediaCardHtml(
   const linksHtml =
     playActionButton || links.length > 0
       ? `<div class="sb-media-card__actions">${playActionButton}${links
-          .map(
-            (link) =>
-              `<a class="sb-media-card__link" href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`,
-          )
+          .map(renderMediaLinkHtml)
           .join('')}</div>`
       : ''
+  const isWatched = item.status === '看过'
+  const showCategoryBadge = item.category !== 'movie'
+  const coverStatus = isWatched
+    ? `<span class="sb-media-card__cover-status">${escapeHtml(item.status ?? '')}</span>`
+    : ''
 
   if (inlineTrack) {
     const aplayerSlot = renderInlineAPlayerSlotHtml([inlineTrack], true)
@@ -1623,8 +1631,8 @@ export function renderSingleMediaCardHtml(
         ${aplayerSlot}
         <div class="sb-media-card__body">
           <div class="sb-media-card__top">
-            <span class="sb-media-card__badge sb-media-card__badge--${item.category}">${escapeHtml(badge)}</span>
-            ${item.status ? `<span class="sb-media-card__status">${escapeHtml(item.status)}</span>` : ''}
+            ${showCategoryBadge ? `<span class="sb-media-card__badge sb-media-card__badge--${item.category}">${escapeHtml(badge)}</span>` : ''}
+            ${item.status && !isWatched ? `<span class="sb-media-card__status">${escapeHtml(item.status)}</span>` : ''}
             ${compactMetaBits.length > 0 ? `<span class="sb-media-card__meta-inline">${escapeHtml(compactMetaBits.join(' · '))}</span>` : ''}
           </div>
           ${trimmedDesc ? `<p class="sb-media-card__desc${item.note ? ' is-note' : ''}">${escapeHtml(trimmedDesc)}</p>` : ''}
@@ -1637,12 +1645,13 @@ export function renderSingleMediaCardHtml(
   return `<article class="sb-media-card sb-media-card--${item.category}${compact ? ' is-compact' : ''}">
     <div class="sb-media-card__cover ${isSquare ? 'is-square' : 'is-portrait'}">
       ${coverInner}
+      ${coverStatus}
       ${playButtonOverlay}
     </div>
     <div class="sb-media-card__body">
       <div class="sb-media-card__top">
-        <span class="sb-media-card__badge sb-media-card__badge--${item.category}">${escapeHtml(badge)}</span>
-        ${item.status ? `<span class="sb-media-card__status">${escapeHtml(item.status)}</span>` : ''}
+        ${showCategoryBadge ? `<span class="sb-media-card__badge sb-media-card__badge--${item.category}">${escapeHtml(badge)}</span>` : ''}
+        ${item.status && !isWatched ? `<span class="sb-media-card__status">${escapeHtml(item.status)}</span>` : ''}
         ${typeof item.rating === 'number' && item.rating > 0 ? `<span class="sb-media-card__rating">${escapeHtml(renderStars(item.rating))}</span>` : ''}
       </div>
       <div class="sb-media-card__heading">${titleHtml}</div>
