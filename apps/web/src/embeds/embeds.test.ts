@@ -218,19 +218,70 @@ describe('embed-core media resolution & rendering', () => {
     expect(html).toContain('Great melody')
   })
 
+  it('renders inline APlayer for playable music and podcast items with audioUrl', () => {
+    const audioCatalog = [
+      {
+        ...fixtureCatalog[0]!,
+        audioUrl: 'https://example.com/song.m4a',
+        notionPageId: 'sample-1',
+      },
+      {
+        id: 'podcast:ep-1',
+        category: 'podcast' as const,
+        source: 'podcast',
+        title: 'Sample Episode',
+        subtitle: 'Sample Show',
+        date: '2026-06-01',
+        playable: true,
+        audioUrl: 'https://example.com/episode.m4a',
+        notionPageId: 'ep-1',
+      },
+    ]
+    const musicHtml = renderMediaCollectionHtml([audioCatalog[0]!], { category: 'music' })
+    expect(musicHtml).toContain('data-sb-aplayer')
+    expect(musicHtml).toContain('https://example.com/song.m4a')
+
+    const podcastHtml = renderMediaCollectionHtml([audioCatalog[1]!], { category: 'podcast' })
+    expect(podcastHtml).toContain('data-sb-aplayer')
+    expect(podcastHtml).toContain('https://example.com/episode.m4a')
+
+    const cardModeHtml = renderMediaCollectionHtml([audioCatalog[0]!], {
+      category: 'music',
+      player: 'card',
+    })
+    expect(cardModeHtml).not.toContain('data-sb-aplayer')
+    expect(cardModeHtml).toContain('data-music-play-id="music:sample-1"')
+  })
+
   it('transforms heatmap, chart, and media fences in remarkEmbeds', () => {
     const tree = {
       type: 'root',
       children: [
         { type: 'code', lang: 'heatmap', value: 'metric: reading\nyear: 2026\ncontrols: true' },
-        { type: 'code', lang: 'chart', value: 'type: area\ndataset: weight\nyear: 2026' },
+        {
+          type: 'code',
+          lang: 'chart',
+          value:
+            'type: area\ndataset: weight\nstart: 2026-01-01\nend: 2026-06-30\nstats: false\nfooter: false',
+        },
         { type: 'code', lang: 'book', value: 'title: Manual Book\nauthor: Author Name' },
+        {
+          type: 'code',
+          lang: 'podcast',
+          value: 'title: Demo Cast\nshow: Demo Show\naudio: https://example.com/cast.mp3',
+        },
       ],
     }
     remarkEmbeds()(tree)
     expect(tree.children[0]?.type).toBe('html')
     expect(tree.children[0]?.value).toContain('data-sb-embed="heatmap"')
     expect(tree.children[1]?.value).toContain('data-sb-embed="chart"')
+    expect(tree.children[1]?.value).toContain('"from":"2026-01-01"')
+    expect(tree.children[1]?.value).toContain('"to":"2026-06-30"')
+    expect(tree.children[1]?.value).toContain('"showStats":false')
+    expect(tree.children[1]?.value).toContain('"showFooter":false')
     expect(tree.children[2]?.value).toContain('Manual Book')
+    expect(tree.children[3]?.value).toContain('data-sb-embed="aplayer"')
+    expect(tree.children[3]?.value).toContain('data-sb-aplayer')
   })
 })

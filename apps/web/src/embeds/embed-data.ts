@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { notionPlaybackUrl } from '../notion-playback.ts'
 import {
   isIsoDate,
   type ActivityEmbedPayload,
@@ -49,6 +50,8 @@ type RawDiaryEntry = {
       artists?: Array<{ name?: string; appleUrl?: string; neteaseUrl?: string }>
       url?: string
       cover?: string
+      lrc?: string
+      notionPageId?: string
     }>
   }
 }
@@ -547,6 +550,12 @@ export function buildMediaEmbedCatalog(): EmbedMediaItem[] {
     const summary = cleanTextSnippet(entry.card?.description || entry.summary, 180)
     const url = entry.card?.url || entry.url
     const playable = Boolean(track?.url && (category === 'music' || category === 'podcast'))
+    const notionPageId = playable
+      ? track?.notionPageId || entry.notionPageId || entry.id.split(':').slice(1).join(':')
+      : undefined
+    const audioUrl =
+      playable && track?.url ? notionPlaybackUrl(track.url, notionPageId ?? '') : undefined
+    const lrc = playable && track?.lrc ? track.lrc : undefined
 
     items.push({
       id: entry.id,
@@ -563,6 +572,9 @@ export function buildMediaEmbedCatalog(): EmbedMediaItem[] {
       ...(url ? { url } : {}),
       ...(Object.keys(links).length > 0 ? { links } : {}),
       ...(playable ? { playable } : {}),
+      ...(audioUrl ? { audioUrl } : {}),
+      ...(lrc ? { lrc } : {}),
+      ...(notionPageId ? { notionPageId } : {}),
       ...(typeof entry.durationSeconds === 'number' && entry.durationSeconds > 0
         ? { durationSeconds: entry.durationSeconds }
         : {}),

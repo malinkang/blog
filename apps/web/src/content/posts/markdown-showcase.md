@@ -37,10 +37,11 @@ theme: spring
 
 ```heatmap
 title: 2026 下半年跑步热力图
-subtitle: 通过 from / to 精确划定 2026-07-01 至 2026-12-31 区间
+subtitle: 通过 from / to 写死起止日期，并隐藏顶部控件与统计卡片
 metric: running
 from: 2026-07-01
 to: 2026-12-31
+showStats: false
 theme: shire
 ```
 
@@ -69,6 +70,7 @@ type: area
 title: 2026 体重变化趋势
 dataset: weight
 year: 2026
+showStats: false
 color: shire
 ```
 
@@ -106,13 +108,21 @@ year: 2026
 
 ## 音乐、图书、播客与影视嵌入
 
-文章正文支持直接用 `music`、`book`、`podcast`、`movie`、`tv`、`media` 代码块嵌入 Notion 同步的影音书卡片。音乐与播客卡片内置站内播放按钮，点击后会直接联动页面底部的全站持久化播放器。
+文章正文支持直接用 `music`、`book`、`podcast`、`movie`、`tv`、`media` 代码块嵌入 Notion 同步的影音书内容。音乐与播客默认在正文中直接渲染行内 APlayer 播放器，点击即可在文章内直接播放与拖动进度条。
 
-### 嵌入单曲（支持站内直连播放）
+### 嵌入单曲（行内 APlayer 直接播放）
 
 ```music
 query: 漫步人生路
 note: 2026 年通勤路上循环最多的一首老歌，旋律一响整个人就松弛下来。
+```
+
+### 嵌入年度歌单（多曲目行内 APlayer 播放列表）
+
+```music
+title: 2026 年末循环歌单
+year: 2026
+limit: 3
 ```
 
 ### 嵌入图书（含阅读时长与进度条）
@@ -122,7 +132,7 @@ query: 只是为了好玩
 note: 重读 Linus 的自传，开源世界最动人的依然是单纯的好奇心与创造欲。
 ```
 
-### 嵌入播客单集（支持站内直连播放）
+### 嵌入播客单集（行内 APlayer 直接播放）
 
 ```podcast
 query: 年度亏损复盘

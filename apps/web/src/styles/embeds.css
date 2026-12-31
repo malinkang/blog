@@ -657,6 +657,7 @@
 /* ---------- Media Cards (Music / Book / Podcast / Movie / TV) ---------- */
 .sb-media-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -666,12 +667,14 @@
 
 @media (max-width: 640px) {
   .sb-media-list--grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .sb-media-card {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   gap: 16px;
   padding: 15px 16px;
   background: var(--sb-paper);
@@ -960,6 +963,202 @@ a.sb-media-card__title:hover {
 .sb-media-card__link:hover {
   border-color: var(--sb-accent);
   color: var(--sb-accent-ink);
+}
+
+/* Inline APlayer Embed Cards (Music & Podcast) */
+.sb-aplayer-card {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--sb-paper);
+  border: 1px solid var(--sb-line);
+  border-radius: 12px;
+  box-shadow: var(--sb-shadow-card);
+  overflow: hidden;
+}
+
+.sb-aplayer-card__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px dashed var(--sb-line);
+  background: var(--sb-soft);
+}
+
+.sb-aplayer-card__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.sb-aplayer-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.sb-aplayer-card__meta-text {
+  font-size: 12px;
+  color: var(--sb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-aplayer-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sb-aplayer-card__notes {
+  margin: 0;
+  padding: 10px 16px 12px 28px;
+  border-top: 1px dashed var(--sb-line);
+  background: var(--sb-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--sb-ink2);
+}
+
+.sb-aplayer-card__notes li {
+  margin: 2px 0;
+}
+
+.sb-aplayer-host {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sb-aplayer-host .aplayer {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--sb-paper);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--sb-sans);
+}
+
+.sb-prose .sb-aplayer-host .aplayer ol,
+.sb-prose .sb-aplayer-host .aplayer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sb-prose .sb-aplayer-host .aplayer li {
+  margin: 0;
+}
+
+.sb-prose .sb-aplayer-host .aplayer p {
+  margin: 0;
+  text-indent: 0;
+}
+
+.sb-aplayer-host .aplayer .aplayer-pic {
+  background-color: var(--sb-soft);
+}
+
+.sb-aplayer-host .aplayer .aplayer-info {
+  min-width: 0;
+  border-bottom-color: var(--sb-line);
+}
+
+.sb-aplayer-host .aplayer .aplayer-info .aplayer-music .aplayer-title {
+  font-family: var(--sb-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sb-strong);
+}
+
+.sb-aplayer-host .aplayer .aplayer-info .aplayer-music .aplayer-author {
+  font-size: 12px;
+  color: var(--sb-muted);
+}
+
+.sb-aplayer-host .aplayer .aplayer-list {
+  border-top: 1px solid var(--sb-line);
+}
+
+.sb-aplayer-host .aplayer .aplayer-list ol li {
+  border-top-color: var(--sb-line);
+  color: var(--sb-ink2);
+}
+
+.sb-aplayer-host .aplayer .aplayer-list ol li:hover,
+.sb-aplayer-host .aplayer .aplayer-list ol li.aplayer-list-light {
+  background: var(--sb-soft);
+}
+
+.sb-aplayer-host .aplayer .aplayer-lrc p {
+  color: var(--sb-muted);
+}
+
+.sb-aplayer-host .aplayer .aplayer-lrc p.aplayer-lrc-current {
+  color: var(--sb-strong);
+}
+
+.sb-aplayer-host .aplayer .aplayer-lrc:before {
+  background: linear-gradient(180deg, var(--sb-paper) 0, transparent);
+}
+
+.sb-aplayer-host .aplayer .aplayer-lrc:after {
+  background: linear-gradient(180deg, transparent 0, var(--sb-paper));
+}
+
+.sb-aplayer-host.is-compact .aplayer {
+  border: 1px solid var(--sb-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.sb-media-card--has-aplayer {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+}
+
+.sb-media-card__aplayer-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  gap: 10px;
+}
+
+.sb-media-card__meta-inline {
+  font-size: 11.5px;
+  color: var(--sb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-aplayer-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.sb-aplayer-fallback__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.sb-aplayer-fallback__meta span {
+  font-size: 12px;
+  color: var(--sb-muted);
+}
+
+.sb-aplayer-fallback audio,
+.sb-aplayer__noscript {
+  width: 100%;
 }
 
 /* Floating Tooltip */

@@ -96,6 +96,9 @@ export type EmbedMediaItem = {
     netease?: string
   }
   playable?: boolean
+  audioUrl?: string
+  lrc?: string
+  notionPageId?: string
   durationSeconds?: number
   readingMinutes?: number
   progress?: number
@@ -135,8 +138,12 @@ export type HeatmapConfig = DateRangeInput & {
   decimals?: number | undefined
   weekStart?: 'sun' | 'mon' | undefined
   controls?: boolean | undefined
+  showHeader?: boolean | undefined
   showStats?: boolean | undefined
   showLegend?: boolean | undefined
+  showFooter?: boolean | undefined
+  showRange?: boolean | undefined
+  minimal?: boolean | undefined
   caption?: string | undefined
 }
 
@@ -161,6 +168,11 @@ export type ChartConfig = DateRangeInput & {
   decimals?: number | undefined
   height?: number | undefined
   controls?: boolean | undefined
+  showHeader?: boolean | undefined
+  showStats?: boolean | undefined
+  showFooter?: boolean | undefined
+  showRange?: boolean | undefined
+  minimal?: boolean | undefined
   caption?: string | undefined
   dateField?: string | undefined
   labelField?: string | undefined
@@ -186,6 +198,10 @@ export type MediaEmbedQueryItem = {
   url?: string | undefined
   links?: EmbedMediaItem['links'] | undefined
   playable?: boolean | undefined
+  audio?: string | undefined
+  audioUrl?: string | undefined
+  lrc?: string | undefined
+  notionPageId?: string | undefined
   durationSeconds?: number | undefined
   readingMinutes?: number | undefined
   progress?: number | undefined
@@ -203,6 +219,8 @@ export type MediaEmbedConfig = DateRangeInput &
     heading?: string | undefined
     caption?: string | undefined
     client?: boolean | undefined
+    player?: 'aplayer' | 'card' | boolean | undefined
+    minimal?: boolean | undefined
   }
 
 export type HeatmapCell = {
@@ -1135,7 +1153,7 @@ export function buildChartSeries(raw: unknown, config: ChartConfig): ChartSeries
 export function normalizeMediaCategoryInput(raw?: string): EmbedMediaCategory | 'video' | 'all' {
   if (!raw) return 'all'
   const lower = raw.trim().toLowerCase()
-  if (lower === 'music' || lower === 'song' || lower === '音乐') return 'music'
+  if (lower === 'music' || lower === 'song' || lower === 'audio' || lower === '音乐') return 'music'
   if (
     lower === 'book' ||
     lower === 'reading' ||
@@ -1172,6 +1190,11 @@ function matchesCategory(
 function mergeManualOverrides(base: EmbedMediaItem, override: MediaEmbedQueryItem): EmbedMediaItem {
   const subtitle =
     override.subtitle ?? override.artist ?? override.author ?? override.show ?? base.subtitle
+  const audioUrl = override.audioUrl ?? override.audio ?? base.audioUrl
+  const lrc = override.lrc ?? base.lrc
+  const notionPageId = override.notionPageId ?? base.notionPageId
+  const playable =
+    typeof override.playable === 'boolean' ? override.playable : Boolean(audioUrl || base.playable)
   return {
     ...base,
     ...(override.title ? { title: override.title } : {}),
@@ -1185,7 +1208,10 @@ function mergeManualOverrides(base: EmbedMediaItem, override: MediaEmbedQueryIte
     ...(override.note ? { note: override.note } : {}),
     ...(override.url ? { url: override.url } : {}),
     ...(override.links ? { links: { ...base.links, ...override.links } } : {}),
-    ...(typeof override.playable === 'boolean' ? { playable: override.playable } : {}),
+    ...(playable ? { playable } : {}),
+    ...(audioUrl ? { audioUrl } : {}),
+    ...(lrc ? { lrc } : {}),
+    ...(notionPageId ? { notionPageId } : {}),
     ...(typeof override.durationSeconds === 'number'
       ? { durationSeconds: override.durationSeconds }
       : {}),
@@ -1206,6 +1232,8 @@ function buildManualMediaItem(
   const category: EmbedMediaCategory =
     normalized === 'all' ? fallbackCategory : normalized === 'video' ? 'movie' : normalized
   const subtitle = spec.subtitle ?? spec.artist ?? spec.author ?? spec.show
+  const audioUrl = spec.audioUrl ?? spec.audio
+  const playable = typeof spec.playable === 'boolean' ? spec.playable : Boolean(audioUrl)
   return {
     id: spec.id ?? `manual:${category}:${spec.title}`,
     category,
@@ -1221,7 +1249,10 @@ function buildManualMediaItem(
     ...(spec.note ? { note: spec.note } : {}),
     ...(spec.url ? { url: spec.url } : {}),
     ...(spec.links ? { links: spec.links } : {}),
-    ...(typeof spec.playable === 'boolean' ? { playable: spec.playable } : {}),
+    ...(playable ? { playable } : {}),
+    ...(audioUrl ? { audioUrl } : {}),
+    ...(spec.lrc ? { lrc: spec.lrc } : {}),
+    ...(spec.notionPageId ? { notionPageId: spec.notionPageId } : {}),
     ...(typeof spec.durationSeconds === 'number' ? { durationSeconds: spec.durationSeconds } : {}),
     ...(typeof spec.readingMinutes === 'number' ? { readingMinutes: spec.readingMinutes } : {}),
     ...(typeof spec.progress === 'number' ? { progress: spec.progress } : {}),
@@ -1404,7 +1435,121 @@ function buildMediaLinks(item: EmbedMediaItem): Array<{ label: string; href: str
   return links.slice(0, 3)
 }
 
-export function renderSingleMediaCardHtml(item: EmbedMediaItem, compact = false): string {
+export type InlineAPlayerTrack = {
+  id: string
+  source: 'music' | 'podcast'
+  name: string
+  artist: string
+  url: string
+  cover?: string
+  lrc?: string
+  notionPageId?: string
+}
+
+function toInlineAPlayerTrack(item: EmbedMediaItem): InlineAPlayerTrack | null {
+  if (!item.audioUrl) return null
+  const source: 'music' | 'podcast' = item.category === 'podcast' ? 'podcast' : 'music'
+  const cover = item.cover || (source === 'podcast' ? '/site/podcast-cover.svg' : undefined)
+  return {
+    id: item.id,
+    source,
+    name: item.title,
+    artist: item.subtitle || (source === 'podcast' ? '播客' : '未知艺术家'),
+    url: item.audioUrl,
+    ...(cover ? { cover } : {}),
+    ...(item.lrc ? { lrc: item.lrc } : {}),
+    ...(item.notionPageId ? { notionPageId: item.notionPageId } : {}),
+  }
+}
+
+function renderInlineAPlayerSlotHtml(
+  tracks: readonly InlineAPlayerTrack[],
+  compact = false,
+): string {
+  const payload = JSON.stringify(tracks).replaceAll('<', '\\u003c')
+  const first = tracks[0]
+  const fallbackAudio = first
+    ? `<noscript><audio class="sb-aplayer__noscript" controls preload="none" src="${escapeHtml(first.url)}"></audio></noscript>`
+    : ''
+  return `<div class="sb-aplayer-host${compact ? ' is-compact' : ''}" data-sb-aplayer data-compact="${compact ? '1' : '0'}">
+    <script type="application/json" class="sb-aplayer__tracks">${payload}</script>
+    <div class="sb-aplayer__mount" data-aplayer-mount></div>
+    ${fallbackAudio}
+  </div>`
+}
+
+function renderInlineAPlayerCardHtml(
+  items: readonly EmbedMediaItem[],
+  config: MediaEmbedConfig,
+): string {
+  const tracks = items
+    .map(toInlineAPlayerTrack)
+    .filter((track): track is InlineAPlayerTrack => track !== null)
+  const single = items.length === 1 ? items[0] : undefined
+  const slotHtml = renderInlineAPlayerSlotHtml(tracks, false)
+  if (config.minimal) {
+    return `<article class="sb-aplayer-card is-minimal">${slotHtml}</article>`
+  }
+
+  if (!single) {
+    const notes = items
+      .filter((item) => item.note)
+      .map(
+        (item) =>
+          `<li><strong>${escapeHtml(item.title)}</strong>：${escapeHtml(item.note ?? '')}</li>`,
+      )
+      .join('')
+    const notesHtml = notes ? `<ul class="sb-aplayer-card__notes">${notes}</ul>` : ''
+    return `<article class="sb-aplayer-card is-playlist">${slotHtml}${notesHtml}</article>`
+  }
+
+  const badge = CATEGORY_BADGE_LABELS[single.category]
+  const links = buildMediaLinks(single)
+  const metaBits: string[] = []
+  if (single.status) metaBits.push(single.status)
+  if (single.durationSeconds && single.durationSeconds > 0) {
+    metaBits.push(formatDurationCompact(single.durationSeconds))
+  }
+  if (single.date) metaBits.push(single.date)
+
+  const descText = single.note || single.summary || ''
+  const trimmedDesc = descText.length > 140 ? `${descText.slice(0, 140).trimEnd()}…` : descText
+  const linksHtml =
+    links.length > 0
+      ? `<div class="sb-aplayer-card__links">${links
+          .map(
+            (link) =>
+              `<a class="sb-media-card__link" href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)} ↗</a>`,
+          )
+          .join('')}</div>`
+      : ''
+  const footVisible = Boolean(trimmedDesc || metaBits.length > 0 || linksHtml)
+
+  return `<article class="sb-aplayer-card sb-aplayer-card--${single.category}">
+    ${slotHtml}
+    ${
+      footVisible
+        ? `<div class="sb-aplayer-card__foot">
+      ${trimmedDesc ? `<p class="sb-media-card__desc${single.note ? ' is-note' : ''}">${escapeHtml(trimmedDesc)}</p>` : ''}
+      <div class="sb-aplayer-card__meta-row">
+        <div class="sb-aplayer-card__meta">
+          <span class="sb-media-card__badge sb-media-card__badge--${single.category}">${escapeHtml(badge)}</span>
+          ${metaBits.length > 0 ? `<span class="sb-aplayer-card__meta-text">${escapeHtml(metaBits.join(' · '))}</span>` : ''}
+        </div>
+        ${linksHtml}
+      </div>
+    </div>`
+        : ''
+    }
+  </article>`
+}
+
+export function renderSingleMediaCardHtml(
+  item: EmbedMediaItem,
+  compact = false,
+  useAPlayer = true,
+): string {
+  const inlineTrack = useAPlayer ? toInlineAPlayerTrack(item) : null
   const badge = CATEGORY_BADGE_LABELS[item.category]
   const isSquare = item.category === 'music' || item.category === 'podcast'
   const coverSrc = item.cover || (item.category === 'podcast' ? '/site/podcast-cover.svg' : '')
@@ -1437,13 +1582,15 @@ export function renderSingleMediaCardHtml(item: EmbedMediaItem, compact = false)
     ? `<img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />`
     : `<span class="sb-media-card__placeholder">${escapeHtml(badge)}</span>`
 
-  const playButtonOverlay = item.playable
-    ? `<button type="button" class="sb-media-card__play-fab" data-music-play-id="${escapeHtml(item.id)}" aria-label="播放 ${escapeHtml(item.title)}" title="播放"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z"/></svg></button>`
-    : ''
+  const playButtonOverlay =
+    item.playable && !inlineTrack
+      ? `<button type="button" class="sb-media-card__play-fab" data-music-play-id="${escapeHtml(item.id)}" aria-label="播放 ${escapeHtml(item.title)}" title="播放"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z"/></svg></button>`
+      : ''
 
-  const playActionButton = item.playable
-    ? `<button type="button" class="sb-media-card__play-btn" data-music-play-id="${escapeHtml(item.id)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z"/></svg><span>站内播放</span></button>`
-    : ''
+  const playActionButton =
+    item.playable && !inlineTrack
+      ? `<button type="button" class="sb-media-card__play-btn" data-music-play-id="${escapeHtml(item.id)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14Z"/></svg><span>站内播放</span></button>`
+      : ''
 
   const titleHtml = primaryHref
     ? `<a class="sb-media-card__title" href="${escapeHtml(primaryHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>`
@@ -1463,6 +1610,29 @@ export function renderSingleMediaCardHtml(item: EmbedMediaItem, compact = false)
           )
           .join('')}</div>`
       : ''
+
+  if (inlineTrack) {
+    const aplayerSlot = renderInlineAPlayerSlotHtml([inlineTrack], true)
+    const compactMetaBits: string[] = []
+    if (item.durationSeconds && item.durationSeconds > 0) {
+      compactMetaBits.push(formatDurationCompact(item.durationSeconds))
+    }
+    if (item.date) compactMetaBits.push(item.date)
+    return `<article class="sb-media-card sb-media-card--${item.category} sb-media-card--has-aplayer${compact ? ' is-compact' : ''}">
+      <div class="sb-media-card__aplayer-wrap">
+        ${aplayerSlot}
+        <div class="sb-media-card__body">
+          <div class="sb-media-card__top">
+            <span class="sb-media-card__badge sb-media-card__badge--${item.category}">${escapeHtml(badge)}</span>
+            ${item.status ? `<span class="sb-media-card__status">${escapeHtml(item.status)}</span>` : ''}
+            ${compactMetaBits.length > 0 ? `<span class="sb-media-card__meta-inline">${escapeHtml(compactMetaBits.join(' · '))}</span>` : ''}
+          </div>
+          ${trimmedDesc ? `<p class="sb-media-card__desc${item.note ? ' is-note' : ''}">${escapeHtml(trimmedDesc)}</p>` : ''}
+          ${linksHtml}
+        </div>
+      </div>
+    </article>`
+  }
 
   return `<article class="sb-media-card sb-media-card--${item.category}${compact ? ' is-compact' : ''}">
     <div class="sb-media-card__cover ${isSquare ? 'is-square' : 'is-portrait'}">
@@ -1490,12 +1660,25 @@ export function renderMediaCollectionHtml(
 ): string {
   const layout = config.layout ?? (items.length > 1 ? 'grid' : 'card')
   const compact = layout === 'compact' || layout === 'grid'
+  const useAPlayer = config.player !== false && config.player !== 'card'
+  const allPlayableAudio =
+    useAPlayer &&
+    items.length > 0 &&
+    items.every(
+      (item) =>
+        Boolean(item.audioUrl) && (item.category === 'music' || item.category === 'podcast'),
+    )
+  const useStandaloneAPlayer =
+    allPlayableAudio &&
+    (config.player === 'aplayer' || config.player === true || config.layout !== 'grid')
   const heading = config.heading
     ? `<div class="sb-embed__head"><div class="sb-embed__title-group"><span class="sb-embed__title">${escapeHtml(config.heading)}</span></div><span class="sb-embed__range-pill">共 ${items.length} 项</span></div>`
     : ''
   const body =
     items.length > 0
-      ? `<div class="sb-media-list sb-media-list--${layout}">${items.map((item) => renderSingleMediaCardHtml(item, compact)).join('')}</div>`
+      ? useStandaloneAPlayer
+        ? renderInlineAPlayerCardHtml(items, config)
+        : `<div class="sb-media-list sb-media-list--${layout}">${items.map((item) => renderSingleMediaCardHtml(item, compact, useAPlayer)).join('')}</div>`
       : `<div class="sb-embed__empty">未在 Notion 同步数据中找到匹配的条目。</div>`
   const caption = config.caption
     ? `<figcaption class="sb-embed__caption">${escapeHtml(config.caption)}</figcaption>`
