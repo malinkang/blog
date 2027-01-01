@@ -1,0 +1,19 @@
+{
+  "id": "podcast:41b86019-c92c-81e6-807f-fc3d89712929",
+  "title": "#764. Pi Durable：持久运行的 Agent，崩溃后接着干活",
+  "creator": "跨国串门儿计划",
+  "date": "2026-10-27",
+  "duration": 3033,
+  "cover": "/notion-diary/covers/294c0b68e5e3008aeb3fff40.webp",
+  "audio": "https://media.xyzcdn.net/670f3da40d2f24f28978736f/lvBCwU9PYHBmTF6gTXBUrknmu1ju.m4a",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/6aca551e195d838e2aefe784",
+  "notionPageId": "41b86019-c92c-81e6-807f-fc3d89712929",
+  "summary": "📝 本期播客简介\n本期我们克隆了：0xSero · Pi Durable: Agents That Survive Crashes — Mario Zechner & Armin Ronacher\n原内容更新时间：2026-10-07\nAgent 进程崩了，重启之后，能不能不丢工具结果和助手输出，接着刚才的任务继续？Pi Durable 的答案是可以。做出 Pi 的 Mario Zechner 和 Armin Ronacher，拆解了让 Agent 经得住崩溃的运行框架：怎么记录执行意图、处理副作用、保存结果，以及如何在会话里管理不断变化的应用状态。\n他们也聊到 AI 编程 Agent 的边界：为什么修 Bug 常常会让代码越写越多，模型做逆向工程和模糊测试时为何表现惊人，却仍然难以设计软件架构；以及怎样让个人 Agent 更安全、更容易上手。\n👤 本期嘉宾\nMario Zechner 是 Pi coding agent 的创作者，长期维护开源项目；Armin Ronacher 是 Earendil 的联合创始人，也是 Flask 的创作者。两人正在开发 Pi，既做 Agent 产品，也在构建供他人开发 Agent 的基础设施；这次重点介绍了他们为 Pi 打造的持久运行框架 Pi Durable。\n⏱️ 时间戳\n00:21 开源维护与AI能力边界\n17:46 Pi Durable…",
+  "shownotes": [
+    { "time": "00:21", "seconds": 21, "text": "开源维护与AI能力边界" },
+    { "time": "17:46", "seconds": 1066, "text": "Pi Durable…" }
+  ],
+  "mindmap": "# #764. Pi Durable：持久运行的 Agent，崩溃后接着干活\n## 收听指南\n### 00:21 开源维护与AI能力边界\n### 17:46 Pi Durable…",
+  "transcript": [],
+  "transcriptUrl": "/notion-diary/podcast-transcripts/7a5558cb19f2321d299c63ff.lrc"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "podcast:3d886019-c92c-8157-a50f-e121508ded44",
+  "title": "No.159 对谈蚂蚁小刀：CodeFuse 如何将程序员生产力提升 50%",
+  "creator": "三五环",
+  "date": "2026-09-11",
+  "duration": 2938,
+  "cover": "/notion-diary/covers/13ac5ee41c05a2a3ca2bcc10.webp",
+  "audio": "https://media.xyzcdn.net/lusQQtsx3_t-U44Ua11Wbwf8ULux.m4a",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/66b5c520db5e6d6bf912c72f",
+  "notionPageId": "3d886019-c92c-8157-a50f-e121508ded44",
+  "summary": "嘉宾｜小刀，蚂蚁集团 CodeFuse 产品经理\n主播 | 刘飞，内容创作者，产品经理，袋泡原叶茶「三五杯」联合创始人\n最近看到一个新闻，国际清算银行报告显示，AI 编程工具对程序员生产力提升达 50% 以上。这则新闻涉及的产品是距离我不远的蚂蚁集团的 CodeFuse。我邀请到了产品经理小刀，聊了聊 CodeFuse 这个产品。它使得编程更加容易，也降低了软件开发的门槛，这些都意味着什么。\nAI 编程可能跟大众想象的那种，一句话就让机器人完全写出所有代码不同，现在的 CodeFuse 更多是起到辅助作用。而这个辅助作用也会在不远的将来，通过降低门槛，对编程的生态产生影响，乃至改变程序员的角色和工作方式。希望对你有所启发。\n内容索引\n01:30 Part1 关于 CodeFuse\nCodefuse 目前的定位是辅助程序员写代码的工具或助手\n生产力提升到底提升在哪\n除了能直接帮助写代码外，也能在知识检索、理解代码等多个领域提供帮助\n越会用 AI 的同学，越能激发 AI 对他的帮助\n17:20 Part2 AI 对工作的影响\nAI 更擅长确定性高的任务，对于可能性太多的任务不够擅长\nAI 能够让程序员快速学习并上手新的编程语言，降低学习成本\nAI 可能会使“人人都是开发者”变成现实，将应用开发的门槛变得低一些\n面临的挑战：业务理解，需求分析，架构分析\n32:20 Part3 正确使用…",
+  "shownotes": [
+    { "time": "01:30", "seconds": 90, "text": "Part1 关于 CodeFuse" },
+    { "time": "17:20", "seconds": 1040, "text": "Part2 AI 对工作的影响" },
+    { "time": "32:20", "seconds": 1940, "text": "Part3 正确使用…" }
+  ],
+  "mindmap": "# No.159 对谈蚂蚁小刀：CodeFuse 如何将程序员生产力提升 50%\n## 收听指南\n### 01:30 Part1 关于 CodeFuse\n### 17:20 Part2 AI 对工作的影响\n### 32:20 Part3 正确使用…",
+  "transcript": [],
+  "transcriptUrl": ""
+}

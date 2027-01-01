@@ -1,0 +1,25 @@
+{
+  "id": "podcast:3b486019-c92c-81f5-8d7a-c3e3d8b57009",
+  "title": "7. 跟 Logseq 的创造者天生聊聊 Logseq 的故事",
+  "creator": "ByteTalk",
+  "date": "2026-08-06",
+  "duration": 5855,
+  "cover": "/notion-diary/covers/eea1c846c5b4461c6d2aa004.webp",
+  "audio": "https://bytetalk.fm/podcasts/episode-7.1.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/61c6cccac525309a443b5b36",
+  "notionPageId": "3b486019-c92c-81f5-8d7a-c3e3d8b57009",
+  "summary": "Logseq 是一款注重隐私（数据存储在本地）、开源的笔记工具。上手简单，又足够灵活，可以记录想法、笔记、管理 Todo 等等。我自己近一个月每天都用它来记录各种事项。这期节目有幸邀请到了 Logseq 的创造者秦天生（tiensonqin），来聊聊 Logseq 背后的故事和理念。\n* 嘉宾：秦天生\n* 主播：limboy, laike9m\n时间线\n* 00:56 - 01:18 天生的自我介绍\n* 01:25 - 18:35 Logseq 是什么、创作初衷、核心特点和成长过程\n  \n  * 没有满足需求的工具，就自己来写一个\n  * 投资人自己就是 Logseq 的用户，还会写插件\n* 17:55 - 30:57 你自己是怎么使用 Logseq 的\n  \n  * 团队内的协作，通过 Git ，把大家在做的事情、需要的帮助等整合到一个 Daily Page 中\n  * 也用过 Trello，但 Logseq 在串联上下文这块很方便，也方便 Weekly Review\n  * 时差和语言上的障碍需要克服\n  * 目前使用起来还不够方便，在开发多人协作的版本\n  * 使用标准格式的文件，方便数据的复用\n  * Local First 是重要的考虑项\n* 30:57 - 33:56 一天的时间是怎么分配的\n  \n  * 早期大概一半时间开发，一半时间在社区，会跟用户视频。现在内部的协调…",
+  "shownotes": [
+    { "time": "00:56", "seconds": 56, "text": "- 01:18 天生的自我介绍" },
+    {
+      "time": "01:25",
+      "seconds": 85,
+      "text": "- 18:35 Logseq 是什么、创作初衷、核心特点和成长过程"
+    },
+    { "time": "17:55", "seconds": 1075, "text": "- 30:57 你自己是怎么使用 Logseq 的" },
+    { "time": "30:57", "seconds": 1857, "text": "- 33:56 一天的时间是怎么分配的" }
+  ],
+  "mindmap": "# 7. 跟 Logseq 的创造者天生聊聊 Logseq 的故事\n## 收听指南\n### 00:56 - 01:18 天生的自我介绍\n### 01:25 - 18:35 Logseq 是什么、创作初衷、核心特点和成长过程\n### 17:55 - 30:57 你自己是怎么使用 Logseq 的\n### 30:57 - 33:56 一天的时间是怎么分配的",
+  "transcript": [],
+  "transcriptUrl": ""
+}

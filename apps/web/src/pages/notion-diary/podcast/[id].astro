@@ -1,0 +1,142 @@
+---
+import Layout from '@/layouts/Layout.astro'
+import SitePage from '@/components/SitePage.astro'
+import { readNotionDiary } from '@/data/notion-diary'
+
+export function getStaticPaths() {
+  const entries = readNotionDiary().filter((entry) => entry.source === 'podcast' && entry.notionPageId)
+  return entries.map((entry) => ({
+    params: { id: entry.notionPageId },
+    props: {
+      title: entry.card?.title || entry.title,
+      detailUrl: `/notion-diary/podcast-details/${entry.notionPageId}.json`,
+    },
+  }))
+}
+
+const { title, detailUrl } = Astro.props as { title: string; detailUrl: string }
+---
+
+<Layout title={`${title} · 播客`} description="本地同步的播客详情。">
+  <SitePage>
+    <article class="podcast-detail-page" data-podcast-detail data-detail-url={detailUrl}>
+      <p class="podcast-detail-page__eyebrow">Notion · 播客详情</p>
+      <div class="podcast-detail-page__hero">
+        <img data-podcast-cover alt="" loading="eager" />
+        <div>
+          <h1 data-podcast-title>{title}</h1>
+          <p data-podcast-meta>正在读取详情…</p>
+          <audio data-podcast-audio controls preload="metadata"></audio>
+        </div>
+      </div>
+      <nav class="podcast-detail-page__tabs" role="tablist" aria-label="播客详情">
+        <button type="button" data-tab="mindmap" aria-selected="true">思维导图</button>
+        <button type="button" data-tab="shownotes" aria-selected="false">Shownotes</button>
+        <button type="button" data-tab="transcript" aria-selected="false">语音转文字</button>
+      </nav>
+      <section data-panel="mindmap" class="podcast-detail-page__panel sb-prose"></section>
+      <section data-panel="shownotes" class="podcast-detail-page__panel" hidden></section>
+      <section data-panel="transcript" class="podcast-detail-page__panel" hidden></section>
+    </article>
+  </SitePage>
+</Layout>
+
+<script>
+  type TimestampRow = { time?: string; text?: string; seconds?: number }
+  type PodcastDetail = {
+    cover?: string
+    title?: string
+    creator?: string
+    date?: string
+    duration?: number
+    audio?: string
+    summary?: string
+    mindmap?: string
+    shownotes?: TimestampRow[]
+    transcript?: TimestampRow[]
+  }
+
+  const initializePodcastDetail = (root: HTMLElement) => {
+    if (root.dataset.ready) return
+    const audio = root.querySelector<HTMLAudioElement>('[data-podcast-audio]')
+    const cover = root.querySelector<HTMLImageElement>('[data-podcast-cover]')
+    const title = root.querySelector<HTMLElement>('[data-podcast-title]')
+    const meta = root.querySelector<HTMLElement>('[data-podcast-meta]')
+    const mindmap = root.querySelector<HTMLElement>('[data-panel=mindmap]')
+    const shownotes = root.querySelector<HTMLElement>('[data-panel=shownotes]')
+    const transcript = root.querySelector<HTMLElement>('[data-panel=transcript]')
+    const detailUrl = root.dataset.detailUrl
+    if (!audio || !cover || !title || !meta || !mindmap || !shownotes || !transcript || !detailUrl) return
+
+    root.dataset.ready = 'true'
+    const makeRows = (items: TimestampRow[]) => {
+      const list = document.createElement('div')
+      list.className = 'podcast-detail-page__rows'
+      items.forEach((item) => {
+        const row = document.createElement('button')
+        row.type = 'button'
+        row.className = 'podcast-detail-page__row'
+        row.textContent = item.time ? `${item.time}  ${item.text || ''}` : item.text || ''
+        if (typeof item.seconds === 'number' && Number.isFinite(item.seconds)) {
+          row.addEventListener('click', () => { audio.currentTime = item.seconds as number; audio.play().catch(() => {}) })
+        }
+        list.append(row)
+      })
+      return list
+    }
+    const setTab = (name: string) => {
+      root.querySelectorAll<HTMLElement>('[data-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.tab === name)))
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== name })
+    }
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((tab) => tab.addEventListener('click', () => setTab(tab.dataset.tab || '')))
+    fetch(detailUrl).then((response) => response.json() as Promise<PodcastDetail>).then((detail) => {
+      cover.src = detail.cover || ''
+      cover.alt = detail.title || ''
+      title.textContent = detail.title || '播客详情'
+      meta.textContent = [detail.creator, detail.date, detail.duration ? `${Math.round(detail.duration / 60)} 分钟` : ''].filter(Boolean).join(' · ')
+      if (detail.audio) audio.src = detail.audio
+      const mindmapSource = detail.mindmap || `# ${detail.title || '播客'}\n## 暂无思维导图内容`
+      const figure = document.createElement('figure')
+      figure.className = 'sb-markmap'
+      figure.dataset.markmap = 'true'
+      figure.setAttribute('aria-label', '播客思维导图')
+      const diagram = document.createElement('div')
+      diagram.className = 'markmap'
+      const template = document.createElement('script')
+      template.type = 'text/template'
+      template.textContent = mindmapSource
+      diagram.append(template)
+      const fallback = document.createElement('pre')
+      fallback.className = 'sb-markmap__fallback'
+      fallback.setAttribute('aria-label', '思维导图源码')
+      fallback.textContent = mindmapSource
+      figure.append(diagram, fallback)
+      mindmap.replaceChildren(figure)
+      document.dispatchEvent(new Event('astro:page-load'))
+      const notes = Array.isArray(detail.shownotes) && detail.shownotes.length ? detail.shownotes : [{ text: detail.summary || '暂无 shownotes' }]
+      shownotes.replaceChildren(makeRows(notes))
+      transcript.replaceChildren(detail.transcript?.length ? makeRows(detail.transcript) : document.createTextNode('暂无本地语音转文字。'))
+    }).catch(() => { meta.textContent = '详情加载失败' })
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-podcast-detail]')
+  if (root) initializePodcastDetail(root)
+</script>
+
+<style>
+  .podcast-detail-page { max-width: 58rem; margin: 0 auto; padding: 3rem 0 5rem; }
+  .podcast-detail-page__eyebrow { margin: 0 0 1rem; color: var(--sb-accent); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+  .podcast-detail-page__hero { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1.25rem; align-items: center; padding: 1rem; border: 1px solid var(--color-border); border-radius: 1rem; background: color-mix(in srgb, var(--sb-paper) 90%, var(--sb-accent)); }
+  .podcast-detail-page__hero img { width: 10rem; aspect-ratio: 1; object-fit: cover; border-radius: .7rem; background: var(--color-border); }
+  .podcast-detail-page h1 { margin: 0 0 .5rem; font-size: clamp(1.4rem, 4vw, 2.4rem); }
+  .podcast-detail-page__hero p { margin: 0 0 .9rem; color: var(--color-tx-2); }
+  .podcast-detail-page audio { width: 100%; }
+  .podcast-detail-page__tabs { display: flex; gap: .25rem; margin: 1.5rem 0 0; border-bottom: 1px solid var(--color-border); overflow-x: auto; }
+  .podcast-detail-page__tabs button { padding: .7rem .9rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-tx-2); white-space: nowrap; cursor: pointer; }
+  .podcast-detail-page__tabs button[aria-selected="true"] { border-color: var(--sb-accent); color: var(--color-tx-1); }
+  .podcast-detail-page__panel { padding: 1rem 0; }
+  .podcast-detail-page__rows { display: grid; gap: .35rem; }
+  .podcast-detail-page__row { padding: .7rem .8rem; border: 1px solid var(--color-border); border-radius: .5rem; background: transparent; color: inherit; text-align: left; line-height: 1.6; cursor: pointer; }
+  .podcast-detail-page__row:hover, .podcast-detail-page__row:focus-visible { border-color: var(--sb-accent); background: color-mix(in srgb, var(--sb-accent) 8%, transparent); }
+  @media (max-width: 640px) { .podcast-detail-page { padding: 2rem 0 4rem; } .podcast-detail-page__hero { grid-template-columns: 5rem minmax(0, 1fr); } .podcast-detail-page__hero img { width: 5rem; } }
+</style>

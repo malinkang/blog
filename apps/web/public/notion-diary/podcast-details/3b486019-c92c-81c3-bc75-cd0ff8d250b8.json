@@ -1,0 +1,35 @@
+{
+  "id": "podcast:3b486019-c92c-81c3-bc75-cd0ff8d250b8",
+  "title": "10. 跟 Linghao 聊聊在 Google 的工作经历、科幻小说和独立游戏",
+  "creator": "ByteTalk",
+  "date": "2023-10-16",
+  "duration": 5320,
+  "cover": "/notion-diary/covers/2496ea9ec90a7e23d5a4ed90.webp",
+  "audio": "https://bytetalk.fm/podcasts/episode-10.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/63c79715c0d8da008cf990b9",
+  "notionPageId": "3b486019-c92c-81c3-bc75-cd0ff8d250b8",
+  "summary": "Linghao 曾就读于 CMU，目前在 Google 工作，生活在湾区，偏爱科幻小说和独立游戏，喜欢写作和分享。本次访谈会聊到他在 CMU 学习的一些经历，在 Google 从事的具体工作，从 Engineer 到 TL 到 TLM 角色的转变带来的心态和做事方式上的改变，时间管理，对科幻小说和独立游戏的一些见解和推荐，以及写作与分享方面的心得。内容较多，可以挑感兴趣的收听，相信会有所收获。\nTimeline\n* 01:05 在 CMU 上学的经历和感受。\n* 09:15 在旧金山湾区的生活状态。\n* 15:39 在 Google 工作的具体内容，细聊 Looker Studio。\n* 36:06 从 Engineer 到 TL 到 TLM，角色的转变带来的心态和做事方式上的改变。\n* 52:03 软件开发领域值得推荐的书（The Effective Engineer）。\n* 53:54 时间管理方面的一些心得。\n* 62:05 科幻小说推荐。\n* 69:17 独立游戏推荐，对游戏的一些思考。\n* 79:18 近几年做过的最棒的投资，展开聊聊写作与分享。\n* 83:32 书、影视、游戏推荐。\nShow Notes\n* 片头曲：Old Pine (Ben Howard)\n* Linghao 的 Twitter\n* Looker Studio\n* Staff Engineer\n* T…",
+  "shownotes": [
+    { "time": "01:05", "seconds": 65, "text": "在 CMU 上学的经历和感受。" },
+    { "time": "09:15", "seconds": 555, "text": "在旧金山湾区的生活状态。" },
+    { "time": "15:39", "seconds": 939, "text": "在 Google 工作的具体内容，细聊 Looker Studio。" },
+    {
+      "time": "36:06",
+      "seconds": 2166,
+      "text": "从 Engineer 到 TL 到 TLM，角色的转变带来的心态和做事方式上的改变。"
+    },
+    {
+      "time": "52:03",
+      "seconds": 3123,
+      "text": "软件开发领域值得推荐的书（The Effective Engineer）。"
+    },
+    { "time": "53:54", "seconds": 3234, "text": "时间管理方面的一些心得。" },
+    { "time": "62:05", "seconds": 3725, "text": "科幻小说推荐。" },
+    { "time": "69:17", "seconds": 4157, "text": "独立游戏推荐，对游戏的一些思考。" },
+    { "time": "79:18", "seconds": 4758, "text": "近几年做过的最棒的投资，展开聊聊写作与分享。" },
+    { "time": "83:32", "seconds": 5012, "text": "书、影视、游戏推荐。" }
+  ],
+  "mindmap": "# 10. 跟 Linghao 聊聊在 Google 的工作经历、科幻小说和独立游戏\n## 收听指南\n### 01:05 在 CMU 上学的经历和感受。\n### 09:15 在旧金山湾区的生活状态。\n### 15:39 在 Google 工作的具体内容，细聊 Looker Studio。\n### 36:06 从 Engineer 到 TL 到 TLM，角色的转变带来的心态和做事方式上的改变。\n### 52:03 软件开发领域值得推荐的书（The Effective Engineer）。\n### 53:54 时间管理方面的一些心得。\n### 62:05 科幻小说推荐。\n### 69:17 独立游戏推荐，对游戏的一些思考。\n### 79:18 近几年做过的最棒的投资，展开聊聊写作与分享。\n### 83:32 书、影视、游戏推荐。",
+  "transcript": [],
+  "transcriptUrl": ""
+}

@@ -27,6 +27,25 @@ with the configured database category as a fallback. Television entries stay out
 page while remaining available in the diary snapshot. Reading entries keep their Douban,
 WeRead and Notion links separately so both platform icons can link to the matching source.
 
+## Local notes and podcast detail pages
+
+After a diary sync, export the checked-in records and the Notion media snapshot into local,
+browser-readable files:
+
+```sh
+NOTION_SNAPSHOT_PATH=/tmp/notion-media-snapshot.json \
+NOTION_WEREAD_NOTES_PATH=/path/to/weread-notes.json \
+node scripts/export-notion-media-details.mjs
+```
+
+The exporter writes podcast detail files under
+`apps/web/public/notion-diary/podcast-details/`, the index at
+`apps/web/public/notion-diary/podcast-details-index.json`, and the WeRead export at
+`apps/web/public/notion-diary/weread-notes.json`. The site exposes the searchable notes page at
+`/notion-diary/weread-notes/` and local podcast detail pages at
+`/notion-diary/podcast/<notion-page-id>/`. Audio remains remote, while covers, transcripts,
+shownotes, generated Markmap outlines and note text stay in the repository snapshot.
+
 ## GitHub Actions secrets
 
 Use one of these token layouts:

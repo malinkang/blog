@@ -1,0 +1,31 @@
+{
+  "id": "podcast:3b586019-c92c-81ae-b9f4-f7246dcdf4b6",
+  "title": "Vol. 168 WWDC26: Siri AI及格了吗？",
+  "creator": "枫言枫语",
+  "date": "2026-06-15",
+  "duration": 7518,
+  "cover": "/notion-diary/covers/d0f16c1d30f2216642dca19d.webp",
+  "audio": "https://justinyan.me/podcast-download/6664/vol-168-wwdc26-siri-ai%e5%8f%8a%e6%a0%bc%e4%ba%86%e5%90%97%ef%bc%9f.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/6a2867b397e115babe651db7",
+  "notionPageId": "3b586019-c92c-81ae-b9f4-f7246dcdf4b6",
+  "summary": "WWDC26 已于北京时间 6 月 9 日凌晨 1 点顺利开幕，今年自力是去到了WWDC现场，给我们带来了Tim Cook在苹果担任CEO的最后一届WWDC的现场报道。\n今年的发布会内容跟往届比起来显得不太“丰富”，一半是在讲重头戏Siri AI，那么这个迟到了几年的作业，及格了吗？让我们一起在节目里聊聊吧。\n时间轴\n* 00:00:00 自力去WWDC26现场见闻\n* 00:13:29 对WWDC26的观后感想\n* 00:38:31 正片开始，三大主题\n* 00:39:21 macOS Golden Gate\n* 00:41:02 Liquid Glass设计优化\n* 00:51:07 新系统的性能优化\n* 00:59:33 安全与隐私优化\n* 01:06:49 Siri AI登场\n* 01:16:38 Siri AI如何收费暂未明朗\n* 01:32:00 苹果在iPhone上做AI目前仍有优势\n* 01:43:14 Xcode模拟器暗示要出iPhone折叠屏\n* 01:46:47 macOS Beta中的触摸屏代码\n* 01:50:25 一些细节交互更新\n* 01:58:31 总结与展望\n相关信息\n* 主播: 枫影 Justin Yan\n* 主播: 自力 hzlzh\n联系我们\n* 微信听友群：加fyfyFM进群\n* 听众反馈: hi@fyfy.fm\n节目收听方式\n推荐使用苹果P…",
+  "shownotes": [
+    { "time": "00:00:00", "seconds": 0, "text": "自力去WWDC26现场见闻" },
+    { "time": "00:13:29", "seconds": 809, "text": "对WWDC26的观后感想" },
+    { "time": "00:38:31", "seconds": 2311, "text": "正片开始，三大主题" },
+    { "time": "00:39:21", "seconds": 2361, "text": "macOS Golden Gate" },
+    { "time": "00:41:02", "seconds": 2462, "text": "Liquid Glass设计优化" },
+    { "time": "00:51:07", "seconds": 3067, "text": "新系统的性能优化" },
+    { "time": "00:59:33", "seconds": 3573, "text": "安全与隐私优化" },
+    { "time": "01:06:49", "seconds": 4009, "text": "Siri AI登场" },
+    { "time": "01:16:38", "seconds": 4598, "text": "Siri AI如何收费暂未明朗" },
+    { "time": "01:32:00", "seconds": 5520, "text": "苹果在iPhone上做AI目前仍有优势" },
+    { "time": "01:43:14", "seconds": 6194, "text": "Xcode模拟器暗示要出iPhone折叠屏" },
+    { "time": "01:46:47", "seconds": 6407, "text": "macOS Beta中的触摸屏代码" },
+    { "time": "01:50:25", "seconds": 6625, "text": "一些细节交互更新" },
+    { "time": "01:58:31", "seconds": 7111, "text": "总结与展望" }
+  ],
+  "mindmap": "# Vol. 168 WWDC26: Siri AI及格了吗？\n## 收听指南\n### 00:00:00 自力去WWDC26现场见闻\n### 00:13:29 对WWDC26的观后感想\n### 00:38:31 正片开始，三大主题\n### 00:39:21 macOS Golden Gate\n### 00:41:02 Liquid Glass设计优化\n### 00:51:07 新系统的性能优化\n### 00:59:33 安全与隐私优化\n### 01:06:49 Siri AI登场\n### 01:16:38 Siri AI如何收费暂未明朗\n### 01:32:00 苹果在iPhone上做AI目前仍有优势\n### 01:43:14 Xcode模拟器暗示要出iPhone折叠屏\n### 01:46:47 macOS Beta中的触摸屏代码\n### 01:50:25 一些细节交互更新\n### 01:58:31 总结与展望",
+  "transcript": [],
+  "transcriptUrl": ""
+}

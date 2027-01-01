@@ -1,0 +1,75 @@
+---
+import Layout from '@/layouts/Layout.astro'
+import SitePage from '@/components/SitePage.astro'
+---
+
+<Layout title="微信读书笔记" description="从 Notion 同步的微信读书笔记与阅读记录。">
+  <SitePage>
+    <section class="weread-notes-page" data-weread-notes>
+      <header class="weread-notes-page__head">
+        <p class="weread-notes-page__eyebrow">Notion · 微信读书</p>
+        <h1>微信读书笔记</h1>
+        <p>所有笔记保存在本地 JSON，搜索只在浏览器内完成。</p>
+      </header>
+      <div class="weread-notes-page__toolbar">
+        <input type="search" data-weread-search placeholder="搜索书名或笔记内容" aria-label="搜索书名或笔记内容" />
+        <span data-weread-count>正在读取…</span>
+      </div>
+      <div class="weread-notes-page__list" data-weread-list></div>
+    </section>
+  </SitePage>
+</Layout>
+
+<script>
+  type Note = { bookTitle?: string; text?: string; date?: string }
+  const root = document.querySelector<HTMLElement>('[data-weread-notes]')
+  if (root && !root.dataset.ready) {
+    root.dataset.ready = 'true'
+    const list = root.querySelector<HTMLElement>('[data-weread-list]')
+    const count = root.querySelector<HTMLElement>('[data-weread-count]')
+    const search = root.querySelector<HTMLInputElement>('[data-weread-search]')
+    if (list && count && search) {
+      let notes: Note[] = []
+      const draw = () => {
+        const query = search.value.trim().toLowerCase()
+        const visible = notes.filter((item) => !query || [item.bookTitle, item.text].some((value) => String(value || '').toLowerCase().includes(query)))
+        list.replaceChildren()
+        visible.slice(0, 500).forEach((item) => {
+          const article = document.createElement('article')
+          article.className = 'weread-note'
+          const title = document.createElement('h2')
+          title.textContent = item.bookTitle || '微信读书笔记'
+          const text = document.createElement('p')
+          text.textContent = item.text || ''
+          const meta = document.createElement('p')
+          meta.className = 'weread-note__meta'
+          meta.textContent = item.date || ''
+          article.append(title, text, meta)
+          list.append(article)
+        })
+        count.textContent = visible.length > 500 ? `显示前 500 条，共 ${visible.length} 条` : `共 ${visible.length} 条`
+      }
+      fetch('/notion-diary/weread-notes.json').then((response) => response.json()).then((payload) => {
+        notes = Array.isArray(payload.notes) ? payload.notes as Note[] : []
+        draw()
+      }).catch(() => { count.textContent = '笔记加载失败' })
+      search.addEventListener('input', draw)
+    }
+  }
+</script>
+
+<style>
+  .weread-notes-page { max-width: 54rem; margin: 0 auto; padding: 3rem 0 5rem; }
+  .weread-notes-page__head { margin-bottom: 2rem; }
+  .weread-notes-page__eyebrow { margin: 0 0 .5rem; color: var(--sb-accent); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+  .weread-notes-page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); }
+  .weread-notes-page__head > p:last-child { color: var(--color-tx-2); }
+  .weread-notes-page__toolbar { position: sticky; top: .75rem; z-index: 2; display: flex; gap: .75rem; align-items: center; margin: 1.5rem 0; padding: .75rem; border: 1px solid var(--color-border); border-radius: .75rem; background: color-mix(in srgb, var(--sb-paper) 92%, transparent); backdrop-filter: blur(12px); }
+  .weread-notes-page__toolbar input { flex: 1; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--color-border); border-radius: .5rem; background: var(--sb-paper); color: inherit; }
+  .weread-notes-page__toolbar span { color: var(--color-tx-2); font-size: .8rem; white-space: nowrap; }
+  .weread-note { padding: 1.1rem 0; border-bottom: 1px solid var(--color-border); }
+  .weread-note h2 { margin: 0 0 .4rem; font-size: 1rem; }
+  .weread-note p { margin: 0; line-height: 1.75; }
+  .weread-note__meta { margin-top: .6rem !important; color: var(--color-tx-2); font-size: .75rem; }
+  @media (max-width: 640px) { .weread-notes-page { padding: 2rem 0 4rem; } .weread-notes-page__toolbar { align-items: stretch; flex-direction: column; } }
+</style>

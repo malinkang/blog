@@ -1,0 +1,19 @@
+{
+  "id": "podcast:41b86019-c92c-811d-ae7e-fe096d361e28",
+  "title": "#792.SpaceXAI工程师：Agent Harness 已死？",
+  "creator": "跨国串门儿计划",
+  "date": "2026-10-29",
+  "duration": 894,
+  "cover": "/notion-diary/covers/294c0b68e5e3008aeb3fff40.webp",
+  "audio": "https://media.xyzcdn.net/670f3da40d2f24f28978736f/lsB_UIo_pwmI_b-CCkskXqKdGqdx.m4a",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/6ade2398c96c8942ec1210f8",
+  "notionPageId": "41b86019-c92c-811d-ae7e-fe096d361e28",
+  "summary": "📝 本期播客简介\n本期我们克隆了：AI Engineer · Is the Agent Harness Dead? — Jediah Katz, SpaceXAI\n原内容更新时间：2026-10-19\n模型越来越会写代码，agent harness 是不是就没用了？Jediah Katz 的回答是：那些用来补模型编程短板的功能，确实可能被模型学会；但 harness 还要负责把 agent 带进模型尚未掌握的新任务。\n这位曾是 Cursor 任职时间最长的 agent-harness 工程师、现加入 SpaceX 的开发者，解释了 harness 如何借助数据飞轮变得“过时”，又如何让 Grokbot 处理邮件、预订行程等知识工作。他还谈到云端运行、信任与安全、效率，以及他的预测：6 个月内，90%的 agent 工作会在笔记本电脑以外运行。\n👤 本期嘉宾\nJediah Katz，曾在 Cursor 长期从事 agent harness 工程，后来随 Cursor 被收购加入 SpaceX。他参与构建 Grokbot 等 agent 产品，对编程 agent 的运行方式、harness 的设计以及模型能力变化带来的工程挑战有一线经验。\n⏱️ 时间戳\nHarness从巅峰到质疑\n00:54 2023年最火的职位头衔是prompt工程师\n02:38 Cursor用GrindSwarm从…",
+  "shownotes": [
+    { "time": "00:54", "seconds": 54, "text": "2023年最火的职位头衔是prompt工程师" },
+    { "time": "02:38", "seconds": 158, "text": "Cursor用GrindSwarm从…" }
+  ],
+  "mindmap": "# #792.SpaceXAI工程师：Agent Harness 已死？\n## 收听指南\n### 00:54 2023年最火的职位头衔是prompt工程师\n### 02:38 Cursor用GrindSwarm从…",
+  "transcript": [],
+  "transcriptUrl": "/notion-diary/podcast-transcripts/08df9739d266c1cf8c7236e1.lrc"
+}

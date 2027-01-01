@@ -62,6 +62,10 @@ function podcastHref(entry: NotionDiaryEntry) {
   return entry.links?.podcast || [entry.card?.url, entry.url].find(url => /xiaoyuzhoufm\.com\//.test(url ?? ''))
 }
 
+function localPodcastHref(entry: NotionDiaryEntry) {
+  return entry.notionPageId ? `/notion-diary/podcast/${entry.notionPageId}/` : undefined
+}
+
 function podcastAuthorHref(entry: NotionDiaryEntry) {
   return podcastHref(entry) || doubanHref(entry)
 }
@@ -252,6 +256,9 @@ function workoutMeta(entry: NotionDiaryEntry) {
                   >
                     <MediaSourceIcon name="豆瓣" />
                   </a>
+                )}
+                {localPodcastHref(entry) && (
+                  <a href={localPodcastHref(entry)} class="media-work__route-link" aria-label="打开本地播客详情">详情</a>
                 )}
               </div>
               <p class="media-work__meta">

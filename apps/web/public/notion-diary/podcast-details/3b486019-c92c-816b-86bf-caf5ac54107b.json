@@ -1,0 +1,36 @@
+{
+  "id": "podcast:3b486019-c92c-816b-86bf-caf5ac54107b",
+  "title": "Ep 47. 和 Yuchen 聊聊 Cloudflare 的新框架 Pingora",
+  "creator": "捕蛇者说",
+  "date": "2024-07-09",
+  "duration": 3449,
+  "cover": "/notion-diary/covers/9e153d240e85f122a4952276.webp",
+  "audio": "https://chrt.fm/track/6AGABB/r.typlog.com/eyJzIjozNTIsImUiOjc2ODMxLCJ0IjoxfQ.6aRwZyA6RbGnE3OX6NgYbZzmqaU/pythonhunter/8280272788_4739.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/6681c7d296efcf17f86d358c",
+  "notionPageId": "3b486019-c92c-816b-86bf-caf5ac54107b",
+  "summary": "本期节目我们请到了继续和 Yuchen 聊聊 Cloudflare，以及他主导并开源网络框架 Pingora\nPingora 是一个使用 Rust 开发的框架，可以让开发人员在上面实现自定义服务器。Pingora 的开发是基于 Cloudflare 多年的经验和需求，他们发现在代理中需要大量的业务逻辑代码而不是配置，并且用 Lua 或编写配置也不理想。此外，我们讨论了 Pingora 的开发过程中涉及的技术决策和挑战，以及 Cloudflare 的文化和招聘情况。\n嘉宾\nYuchen\n主播\n* laixintao\n* NadeshikoManju\n* laike9m\n时间点\n00:03 Cloudflare Pingora 项目开发背后的故事与原因\n04:53 以 Lua 嵌入 Nginx 的 openresty 为基础的强大编程工具\n08:47 Lua 的特点和局限性分析\n13:03 Nginx 的 C 开发和 Lua 维护的困难性及 ARM 上的问题\n16:10 Indrax 架构的问题和需要解决的挑战\n22:25 大家决定用 Rust 语言重新开发的决策过程\n24:47 对于使用 Rust 语言开发的经验和公司中的实践\n27:07 Rust 语言的开发和 API 设计\n30:32 流量迁移和切换效果评估\n32:53 开发速度改进和问题处理的讨论\n37:15 Pingora 框…",
+  "shownotes": [
+    { "time": "00:03", "seconds": 3, "text": "Cloudflare Pingora 项目开发背后的故事与原因" },
+    {
+      "time": "04:53",
+      "seconds": 293,
+      "text": "以 Lua 嵌入 Nginx 的 openresty 为基础的强大编程工具"
+    },
+    { "time": "08:47", "seconds": 527, "text": "Lua 的特点和局限性分析" },
+    {
+      "time": "13:03",
+      "seconds": 783,
+      "text": "Nginx 的 C 开发和 Lua 维护的困难性及 ARM 上的问题"
+    },
+    { "time": "16:10", "seconds": 970, "text": "Indrax 架构的问题和需要解决的挑战" },
+    { "time": "22:25", "seconds": 1345, "text": "大家决定用 Rust 语言重新开发的决策过程" },
+    { "time": "24:47", "seconds": 1487, "text": "对于使用 Rust 语言开发的经验和公司中的实践" },
+    { "time": "27:07", "seconds": 1627, "text": "Rust 语言的开发和 API 设计" },
+    { "time": "30:32", "seconds": 1832, "text": "流量迁移和切换效果评估" },
+    { "time": "32:53", "seconds": 1973, "text": "开发速度改进和问题处理的讨论" },
+    { "time": "37:15", "seconds": 2235, "text": "Pingora 框…" }
+  ],
+  "mindmap": "# Ep 47. 和 Yuchen 聊聊 Cloudflare 的新框架 Pingora\n## 收听指南\n### 00:03 Cloudflare Pingora 项目开发背后的故事与原因\n### 04:53 以 Lua 嵌入 Nginx 的 openresty 为基础的强大编程工具\n### 08:47 Lua 的特点和局限性分析\n### 13:03 Nginx 的 C 开发和 Lua 维护的困难性及 ARM 上的问题\n### 16:10 Indrax 架构的问题和需要解决的挑战\n### 22:25 大家决定用 Rust 语言重新开发的决策过程\n### 24:47 对于使用 Rust 语言开发的经验和公司中的实践\n### 27:07 Rust 语言的开发和 API 设计\n### 30:32 流量迁移和切换效果评估\n### 32:53 开发速度改进和问题处理的讨论\n### 37:15 Pingora 框…",
+  "transcript": [],
+  "transcriptUrl": ""
+}

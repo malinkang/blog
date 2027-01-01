@@ -1,0 +1,30 @@
+{
+  "id": "podcast:3b586019-c92c-819a-9f15-cc04baac5cca",
+  "title": "Vol. 160 一年多以后，再聊AI写代码Vibe Coding",
+  "creator": "枫言枫语",
+  "date": "2026-02-05",
+  "duration": 7630,
+  "cover": "/notion-diary/covers/3505a9969f602ecde0ef753a.webp",
+  "audio": "https://justinyan.me/podcast-download/6623/vol-160-%e4%b8%80%e5%b9%b4%e5%a4%9a%e4%bb%a5%e5%90%8e%ef%bc%8c%e5%86%8d%e8%81%8aai%e5%86%99%e4%bb%a3%e7%a0%81vibe-coding.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/698057412aaefd8defd5a7da",
+  "notionPageId": "3b586019-c92c-819a-9f15-cc04baac5cca",
+  "summary": "这都2026年2月啦😂！本来我们想策划做一个2025年的总结，但发现有点太难了，发生的事情特别多，而且年底又巨忙，最终我们就把Simon Willison的Blog post: The Year of LLMs结合我们自己过去一年的Vibe Coding经验聊了一期。提前祝各位听众姥爷们春节快乐哦🧨。\n勘误: 节目中搞错宇宙科普节目YouTuber了，是Linvo不是司文，虽然我也看司文的视频但我想提的其实是Linvo😂\n时间轴\n* 00:00:00 播客主题从年度回顾\n* 00:00:47 早期AI写代码的局限性\n* 00:01:47 2025年AI编程进入YOLO模式\n* 00:02:51 Simon Willison 大语言模型年度回顾\n* 00:04:00 推理之年 (Year of Reasoning)\n* 00:07:20 Agent之年 (Year of Agent)\n* 00:10:05 Coding Agent的飞速发展\n* 00:13:41 AI搜索的演变\n* 00:14:28 AI搜索的挑战与风险\n* 00:27:46 YOLO模式并非常态化，存在潜在风险\n* 00:37:14 Vibe Coding的普及吸引非程序员\n* 00:49:53 AI对开发者的影响：提高效率、拓宽领域\n* 00:52:40 Vibe Coding的“上瘾”机制\n* 00:54:24…",
+  "shownotes": [
+    { "time": "00:00:00", "seconds": 0, "text": "播客主题从年度回顾" },
+    { "time": "00:00:47", "seconds": 47, "text": "早期AI写代码的局限性" },
+    { "time": "00:01:47", "seconds": 107, "text": "2025年AI编程进入YOLO模式" },
+    { "time": "00:02:51", "seconds": 171, "text": "Simon Willison 大语言模型年度回顾" },
+    { "time": "00:04:00", "seconds": 240, "text": "推理之年 (Year of Reasoning)" },
+    { "time": "00:07:20", "seconds": 440, "text": "Agent之年 (Year of Agent)" },
+    { "time": "00:10:05", "seconds": 605, "text": "Coding Agent的飞速发展" },
+    { "time": "00:13:41", "seconds": 821, "text": "AI搜索的演变" },
+    { "time": "00:14:28", "seconds": 868, "text": "AI搜索的挑战与风险" },
+    { "time": "00:27:46", "seconds": 1666, "text": "YOLO模式并非常态化，存在潜在风险" },
+    { "time": "00:37:14", "seconds": 2234, "text": "Vibe Coding的普及吸引非程序员" },
+    { "time": "00:49:53", "seconds": 2993, "text": "AI对开发者的影响：提高效率、拓宽领域" },
+    { "time": "00:52:40", "seconds": 3160, "text": "Vibe Coding的“上瘾”机制" }
+  ],
+  "mindmap": "# Vol. 160 一年多以后，再聊AI写代码Vibe Coding\n## 收听指南\n### 00:00:00 播客主题从年度回顾\n### 00:00:47 早期AI写代码的局限性\n### 00:01:47 2025年AI编程进入YOLO模式\n### 00:02:51 Simon Willison 大语言模型年度回顾\n### 00:04:00 推理之年 (Year of Reasoning)\n### 00:07:20 Agent之年 (Year of Agent)\n### 00:10:05 Coding Agent的飞速发展\n### 00:13:41 AI搜索的演变\n### 00:14:28 AI搜索的挑战与风险\n### 00:27:46 YOLO模式并非常态化，存在潜在风险\n### 00:37:14 Vibe Coding的普及吸引非程序员\n### 00:49:53 AI对开发者的影响：提高效率、拓宽领域\n### 00:52:40 Vibe Coding的“上瘾”机制",
+  "transcript": [],
+  "transcriptUrl": ""
+}

@@ -1,0 +1,16 @@
+{
+  "id": "podcast:3b486019-c92c-8131-8763-f8eea2b7eea8",
+  "title": "6. 跟 Anthony Fu 聊聊全职开源和他的故事",
+  "creator": "ByteTalk",
+  "date": "2026-08-06",
+  "duration": 2663,
+  "cover": "/notion-diary/covers/1150ba6f4e4fd76e58ecd862.webp",
+  "audio": "https://bytetalk.fm/podcasts/episode-6.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/61b43114f7b64dfb09f2524c",
+  "notionPageId": "3b486019-c92c-8131-8763-f8eea2b7eea8",
+  "summary": "Anthony Fu 是一个 Fulltime Open Sourcerer，有许多优秀的作品，是 Vue 和 Vite 团队的核心成员，目前在 NuxtLab 工作，本期我们就来聊聊他的故事。\nTranscript\nLimboy: hi 大家好，欢迎收听 ByteTalk, ByteTalk 是一个程序员访谈节目，我是主持人 Limboy，今天请到的嘉宾是 Anthony Fu，他主要活跃在国外的开源社区。今天我们就来聊聊他的故事。欢迎 Anthony Fu。\nAnthony: 大家好，我叫 Anthony Fu，我是 Vue 和 vite 的核心团队成员，同时也是一些开源项目，如 Vueuse, Slidev, UnoCSS 这些开源项目的作者。我之前在 GitHub 上做了一段时间的全职开源，那现在加入了 NuxtLab 主要参与 Nuxt 3 的开发和 Vite 的整合。\nLimboy: 好的，那先来聊聊你是什么时候开始接触编程的吧。\nAnthony: 这个的话其实我接触编程还挺早的，可能是在小学五年级，我是从我的同学那边了解到编程这件事情，他那时候给我展示了一些蛮酷的东西，比如说写一个什么键盘记录器，你开在后台，然后他会帮你把所有按过的键都记下来。这个东西算是我觉得特别酷的，展示完我就觉得原来还可以这样。这算是我开始接触编程的一个契机。然后后来开始接触 Flash 然后用…",
+  "shownotes": [],
+  "mindmap": "# 6. 跟 Anthony Fu 聊聊全职开源和他的故事\n## 内容摘要\n### Anthony Fu 是一个 Fulltime Open Sourcerer，有许多优秀的作品，是 Vue 和 Vite 团队的核心成员，目前在 NuxtLab 工作，本期我们就来聊聊他的故事。\n### Transcript\n### Limboy: hi 大家好，欢迎收听 ByteTalk, ByteTalk 是一个程序员访谈节目，我是主持人 Limboy，今天请到的嘉宾是 Anthony Fu，他主要活跃在国外的开源社区。今天我们就来聊聊他的故事。欢迎 Anthony Fu。\n### Anthony: 大家好，我叫 Anthony Fu，我是 Vue 和 vite 的核心团队成员，同时也是一些开源项目，如 Vueuse, Slidev, UnoCSS 这些开源项目的作者。我之前在 GitHub 上做了一段时间的全职开源，那现在加入了 NuxtLab 主要参与…\n### Limboy: 好的，那先来聊聊你是什么时候开始接触编程的吧。\n### Anthony: 这个的话其实我接触编程还挺早的，可能是在小学五年级，我是从我的同学那边了解到编程这件事情，他那时候给我展示了一些蛮酷的东西，比如说写一个什么键盘记录器，你开在后台，然后他会帮你把所有按过的键都记下来。这个东西算是我觉得特别酷的，展示完我就觉得原来还可以这样。这…",
+  "transcript": [],
+  "transcriptUrl": ""
+}

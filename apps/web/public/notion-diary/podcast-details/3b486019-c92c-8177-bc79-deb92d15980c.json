@@ -1,0 +1,16 @@
+{
+  "id": "podcast:3b486019-c92c-8177-bc79-deb92d15980c",
+  "title": "Ep 48. 专访高天：为了当好 B站 up主，我成为了 Python 核心开发者",
+  "creator": "捕蛇者说",
+  "date": "2024-08-04",
+  "duration": 5826,
+  "cover": "/notion-diary/covers/43d7f708cc98551232bb1630.webp",
+  "audio": "https://chrt.fm/track/6AGABB/r.typlog.com/eyJzIjozNTIsImUiOjc3MjYwLCJ0IjoxfQ.FDUNoNh9v4CvlhrksUXzqFM5NZk/pythonhunter/8277331808_494108.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/66add9b5b56ceb45eaca0a8c",
+  "notionPageId": "3b486019-c92c-8177-bc79-deb92d15980c",
+  "summary": "本期节目，我们第二次请到了高天，和他聊了聊成为 Python 核心开发者以及在 B站做 up 主的经历和感悟。\n嘉宾\n高天\n主播\n* Adam Wen\n* laixintao\n* laike9m\n章节\nPython 开发\n* 成为 Python 核心开发者的历程\n* 对 Python 语言发展的看法\n* 分享一个你比较推崇的 Python 编程的技巧或是最佳实践\n技术内容创作\n* 是什么让你尝试开始在 B站分享技术内容\n* 视频制作流程和内容选择策略\n* 如何平衡技术深度和受众理解度\n* 知乎问答和知识星球运营经验\n* 技术直播的挑战和技巧\n工作与生活平衡\n* 在科技公司工作的日常\n* 如何管理时间，兼顾工作、创作和个人生活\n* 对程序员职业倦怠的看法和应对方法\n链接\n* pdb — The Python Debugger\n* Faster CPython\n* Vote to promote Tian Gao\n* 450天成为Python核心开发者\n* PEP 703即将被正式接受，移除GIL的这一天竟然真的要来了？\n* 知识星球：minkomni.com/zsxq\n* Joe Armstrong on optimization\n  \n  Make it work, then make it beautiful, then if you really, really have to…",
+  "shownotes": [],
+  "mindmap": "# Ep 48. 专访高天：为了当好 B站 up主，我成为了 Python 核心开发者\n## 内容摘要\n### 本期节目，我们第二次请到了高天，和他聊了聊成为 Python 核心开发者以及在 B站做 up 主的经历和感悟。\n### 嘉宾\n### 高天\n### 主播\n### * Adam Wen\n### * laixintao\n### * laike9m\n### 章节\n### Python 开发\n### * 成为 Python 核心开发者的历程",
+  "transcript": [],
+  "transcriptUrl": ""
+}

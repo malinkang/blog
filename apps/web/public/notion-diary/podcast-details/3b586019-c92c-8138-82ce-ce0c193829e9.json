@@ -1,0 +1,23 @@
+{
+  "id": "podcast:3b586019-c92c-8138-82ce-ce0c193829e9",
+  "title": "番外：三位主播是如何找到第一份工作的",
+  "creator": "代码之外 Beyond Code",
+  "date": "2025-05-20",
+  "duration": 781,
+  "cover": "/notion-diary/covers/1063662e1747a636baac4e2c.webp",
+  "audio": "https://media.xyzcdn.net/6194d973c14c9a0db82de1ea/ltS96qyu8gHgbKmjlEDGPGP3u2qf.m4a",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/682bf331457b22ce0d901122",
+  "notionPageId": "3b586019-c92c-8138-82ce-ce0c193829e9",
+  "summary": "录播客中间闲聊大家分别是怎么找到第一份工作的。\n----\nVueConf 2025 要举办啦！\n给大家推荐接下来要在深圳举办的 VueConf 技术大会，众多播客嘉宾也会参与的线下活动，web worker 播客作为活动的社区伙伴鼎力推荐。你想和 Vue.js 作者尤雨溪面对面交流吗？ 一年一度的 VueConf 来啦，7 月 12 日，VueConf 2025， 不容错过！访问 vueconf.cn 了解更多会议信息、参与购票。\nVueConf 和 Web Worker 播客奇妙的缘分！\n----\n00:00 Intro\n00:15 GeekPlux 收到的第一通电话，对方听着像骗子\n02:04 Randy 第一份工作在爱范儿和另一家创业公司纠结\n05:34 勾股当年非腾讯不去\n08:25 “我当时特别想进微软”，结果一塌糊涂\n10:23 v2ex 上找到上海的创业公司\n---\n代码之外 Beyond Code 是一档由 GeekPlux 和 Randy 共同主持的程序员闲聊播客节目。节目地址：bento.me 我们的节目同时会发布视频版，在 YouTube 和 Bilibili 搜索「代码之外」都能找到我们。\n欢迎在 forms.office.com 向我们来信，我们会在下一期节目分享你的来信或解答你的疑惑。\n也欢迎在爱发电 afdian.net 赞助我们。也欢迎赞助商联系我们…",
+  "shownotes": [
+    { "time": "00:00", "seconds": 0, "text": "Intro" },
+    { "time": "00:15", "seconds": 15, "text": "GeekPlux 收到的第一通电话，对方听着像骗子" },
+    { "time": "02:04", "seconds": 124, "text": "Randy 第一份工作在爱范儿和另一家创业公司纠结" },
+    { "time": "05:34", "seconds": 334, "text": "勾股当年非腾讯不去" },
+    { "time": "08:25", "seconds": 505, "text": "“我当时特别想进微软”，结果一塌糊涂" },
+    { "time": "10:23", "seconds": 623, "text": "v2ex 上找到上海的创业公司" }
+  ],
+  "mindmap": "# 番外：三位主播是如何找到第一份工作的\n## 收听指南\n### 00:00 Intro\n### 00:15 GeekPlux 收到的第一通电话，对方听着像骗子\n### 02:04 Randy 第一份工作在爱范儿和另一家创业公司纠结\n### 05:34 勾股当年非腾讯不去\n### 08:25 “我当时特别想进微软”，结果一塌糊涂\n### 10:23 v2ex 上找到上海的创业公司",
+  "transcript": [],
+  "transcriptUrl": ""
+}

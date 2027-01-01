@@ -1,0 +1,32 @@
+{
+  "id": "podcast:3b486019-c92c-81bb-ae4e-ca8da7131215",
+  "title": "Vol. 125 AI终于能帮我们写代码了吗？",
+  "creator": "枫言枫语",
+  "date": "2024-11-19",
+  "duration": 4768,
+  "cover": "/notion-diary/covers/f56cf55c27d13889539db676.webp",
+  "audio": "https://justinyan.me/podcast-download/6042/vol-125-ai%e7%bb%88%e4%ba%8e%e8%83%bd%e5%b8%ae%e6%88%91%e4%bb%ac%e5%86%99%e4%bb%a3%e7%a0%81%e4%ba%86%e5%90%97%ef%bc%9f.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/66cb5750ead5fc379257d9ea",
+  "notionPageId": "3b486019-c92c-81bb-ae4e-ca8da7131215",
+  "summary": "4202年啦，AI终于能帮我们写代码了吗？\nGithub copilot都出来好些年了，从当初的惊艳到现在觉得不过如此，AI写代码是无望了吗？\n最近的明星助手Claude 3.5 Sonnet在程序员圈里可谓声名大噪，那么实际使用中Claude到底有多能打呢？另一个明星AI ChatGPT又如何呢？\n如果能用了，哪些场景可用哪些场景不可用呢？什么时候该用什么时候不该用呢？\nJustin最近用Claude写了不少代码，我们就一起来聊聊看实际的体验吧！\n时间轴\n* 00:00:00 AI 写代码上手体验\n* 00:04:51 Claude 3.5 像是个理科生\n* 00:08:26 写的代码令人震惊\n* 00:13:21 用自然语言编程\n* 00:15:51 AI 编程适合什么样的人\n* 00:18:42 AI 写代码的优缺点\n* 00:24:41 和 GitHub Copilot 的区别\n* 00:29:44 和 AI 沟通编程的方式\n* 00:38:03 能否让多个AI协同和自驱\n* 00:49:42 什么样的项目和场景适合用 AI 呢\n* 00:52:48 非程序员如何利用 AI 编程能力\n* 00:59:41 AI 对程序员的冲击和影响\n* 01:03:18 Claude 3.5 使用成本\n* 01:07:01 畅想 AI 编程的未来形态\n* 01:15:35 AI 写代码好用…",
+  "shownotes": [
+    { "time": "00:00:00", "seconds": 0, "text": "AI 写代码上手体验" },
+    { "time": "00:04:51", "seconds": 291, "text": "Claude 3.5 像是个理科生" },
+    { "time": "00:08:26", "seconds": 506, "text": "写的代码令人震惊" },
+    { "time": "00:13:21", "seconds": 801, "text": "用自然语言编程" },
+    { "time": "00:15:51", "seconds": 951, "text": "AI 编程适合什么样的人" },
+    { "time": "00:18:42", "seconds": 1122, "text": "AI 写代码的优缺点" },
+    { "time": "00:24:41", "seconds": 1481, "text": "和 GitHub Copilot 的区别" },
+    { "time": "00:29:44", "seconds": 1784, "text": "和 AI 沟通编程的方式" },
+    { "time": "00:38:03", "seconds": 2283, "text": "能否让多个AI协同和自驱" },
+    { "time": "00:49:42", "seconds": 2982, "text": "什么样的项目和场景适合用 AI 呢" },
+    { "time": "00:52:48", "seconds": 3168, "text": "非程序员如何利用 AI 编程能力" },
+    { "time": "00:59:41", "seconds": 3581, "text": "AI 对程序员的冲击和影响" },
+    { "time": "01:03:18", "seconds": 3798, "text": "Claude 3.5 使用成本" },
+    { "time": "01:07:01", "seconds": 4021, "text": "畅想 AI 编程的未来形态" },
+    { "time": "01:15:35", "seconds": 4535, "text": "AI 写代码好用…" }
+  ],
+  "mindmap": "# Vol. 125 AI终于能帮我们写代码了吗？\n## 收听指南\n### 00:00:00 AI 写代码上手体验\n### 00:04:51 Claude 3.5 像是个理科生\n### 00:08:26 写的代码令人震惊\n### 00:13:21 用自然语言编程\n### 00:15:51 AI 编程适合什么样的人\n### 00:18:42 AI 写代码的优缺点\n### 00:24:41 和 GitHub Copilot 的区别\n### 00:29:44 和 AI 沟通编程的方式\n### 00:38:03 能否让多个AI协同和自驱\n### 00:49:42 什么样的项目和场景适合用 AI 呢\n### 00:52:48 非程序员如何利用 AI 编程能力\n### 00:59:41 AI 对程序员的冲击和影响\n### 01:03:18 Claude 3.5 使用成本\n### 01:07:01 畅想 AI 编程的未来形态\n### 01:15:35 AI 写代码好用…",
+  "transcript": [],
+  "transcriptUrl": ""
+}

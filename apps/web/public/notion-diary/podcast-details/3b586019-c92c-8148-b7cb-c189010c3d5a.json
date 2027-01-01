@@ -1,0 +1,29 @@
+{
+  "id": "podcast:3b586019-c92c-8148-b7cb-c189010c3d5a",
+  "title": "Vol. 150 喵神onevcat: Vibe Coding及日本工作与生活",
+  "creator": "枫言枫语",
+  "date": "2025-08-27",
+  "duration": 7499,
+  "cover": "/notion-diary/covers/4a5c400d96a8de58b7dd4d69.webp",
+  "audio": "https://justinyan.me/podcast-download/6394/vol-150-%e5%96%b5%e7%a5%9eonevcat-vibe-coding%e5%8f%8a%e6%97%a5%e6%9c%ac%e5%b7%a5%e4%bd%9c%e4%b8%8e%e7%94%9f%e6%b4%bb.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/68abc610063a7fc3bf6f7a68",
+  "notionPageId": "3b586019-c92c-8148-b7cb-c189010c3d5a",
+  "summary": "本期节目我们邀请到在日本 LINE 多年的 iOS 开发者王巍(onevcat)，江湖人称喵神。喵神最近沉迷于 Vibe Coding，我们深入聊了喵神到日本工作与生活的契机，在 LINE 工作的体验，以及 Vibe Coding 对开发者们的影响，无论初级还是高级开发者。\n我们所处的这个时代无疑是科技引发巨变的时代，这几年 AI 在科技领域大放异彩，对程序员的影响更是显著。那么我们究竟该如何应对呢？请看VCR👉🏻\n🎁本期节目喵神也给听友们带来福利，送出喵神的iOS技术电子书，欢迎大家在评论区留言参与抽奖哦😘\n时间轴\n* 00:00:00 开场，嘉宾onevcat (喵神) 简介\n* 00:01:09 嘉宾用方言自我介绍\n* 00:02:34 在 LINE 工作与日本移动互联网\n* 00:04:34 LINE 曾在中国有业务，名为“连我”\n* 00:05:20 喵神早期接触 iOS 开发，大学专业是微电子\n* 00:08:19 什么契机来到日本工作的？\n* 00:13:41 新冠后从远程改为每周回办公室一次\n* 00:17:14 在 LINE 上班用日语吗？\n* 00:19:03 日本工作强度与企业文化\n* 00:38:25 小鳄鱼24点 App 开发与 AI 助力\n* 00:41:28 Vibe Coding的体验\n* 00:44:20 AI 对开发范式的影响与局限\n* 00:5…",
+  "shownotes": [
+    { "time": "00:00:00", "seconds": 0, "text": "开场，嘉宾onevcat (喵神) 简介" },
+    { "time": "00:01:09", "seconds": 69, "text": "嘉宾用方言自我介绍" },
+    { "time": "00:02:34", "seconds": 154, "text": "在 LINE 工作与日本移动互联网" },
+    { "time": "00:04:34", "seconds": 274, "text": "LINE 曾在中国有业务，名为“连我”" },
+    { "time": "00:05:20", "seconds": 320, "text": "喵神早期接触 iOS 开发，大学专业是微电子" },
+    { "time": "00:08:19", "seconds": 499, "text": "什么契机来到日本工作的？" },
+    { "time": "00:13:41", "seconds": 821, "text": "新冠后从远程改为每周回办公室一次" },
+    { "time": "00:17:14", "seconds": 1034, "text": "在 LINE 上班用日语吗？" },
+    { "time": "00:19:03", "seconds": 1143, "text": "日本工作强度与企业文化" },
+    { "time": "00:38:25", "seconds": 2305, "text": "小鳄鱼24点 App 开发与 AI 助力" },
+    { "time": "00:41:28", "seconds": 2488, "text": "Vibe Coding的体验" },
+    { "time": "00:44:20", "seconds": 2660, "text": "AI 对开发范式的影响与局限" }
+  ],
+  "mindmap": "# Vol. 150 喵神onevcat: Vibe Coding及日本工作与生活\n## 收听指南\n### 00:00:00 开场，嘉宾onevcat (喵神) 简介\n### 00:01:09 嘉宾用方言自我介绍\n### 00:02:34 在 LINE 工作与日本移动互联网\n### 00:04:34 LINE 曾在中国有业务，名为“连我”\n### 00:05:20 喵神早期接触 iOS 开发，大学专业是微电子\n### 00:08:19 什么契机来到日本工作的？\n### 00:13:41 新冠后从远程改为每周回办公室一次\n### 00:17:14 在 LINE 上班用日语吗？\n### 00:19:03 日本工作强度与企业文化\n### 00:38:25 小鳄鱼24点 App 开发与 AI 助力\n### 00:41:28 Vibe Coding的体验\n### 00:44:20 AI 对开发范式的影响与局限",
+  "transcript": [],
+  "transcriptUrl": ""
+}

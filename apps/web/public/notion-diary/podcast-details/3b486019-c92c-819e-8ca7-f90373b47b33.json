@@ -1,0 +1,24 @@
+{
+  "id": "podcast:3b486019-c92c-819e-8ca7-f90373b47b33",
+  "title": "Vol. 124 解密谷歌前CEO斯坦福访谈: AI未来与科技巨头的思考",
+  "creator": "枫言枫语",
+  "date": "2024-08-23",
+  "duration": 4792,
+  "cover": "/notion-diary/covers/a0f4210f565c1cfc5a3a660a.webp",
+  "audio": "https://justinyan.me/podcast-download/6039/vol-124-%e8%a7%a3%e5%af%86%e8%b0%b7%e6%ad%8c%e5%89%8dceo%e6%96%af%e5%9d%a6%e7%a6%8f%e8%ae%bf%e8%b0%88-ai%e6%9c%aa%e6%9d%a5%e4%b8%8e%e7%a7%91%e6%8a%80%e5%b7%a8%e5%a4%b4%e7%9a%84%e6%80%9d%e8%80%83.mp3",
+  "sourceUrl": "https://www.xiaoyuzhoufm.com/episode/66c2d4bedb5e6d6bf950ca2e",
+  "notionPageId": "3b486019-c92c-819e-8ca7-f90373b47b33",
+  "summary": "今天我们来聊聊Google前CEO Eric Schmidt在斯坦福的一次关于AI的分享。这场分享也在社交媒体上引发了广泛讨论。Eric探讨了AI的未来，特别是即将到来的百万Token模型，以及AI对就业市场的潜在影响。他还谈到了数据中心的建设、NVIDIA的优势，以及他对工作与生活平衡的看法。\n有意思的是，Eric提到Google可能因为过于关注工作与生活的平衡，而在AI竞赛中稍显落后，这个观点在网上引发了不少争议。此外，他还讨论了AI在学术界的应用前景，以及如何应对AI带来的伦理挑战。\n无论你是技术爱好者，还是对未来发展有兴趣的听众，相信这期节目都能为你带来不少启发。\nP.S. 以上shownotes由Claude+ChatGPT生成\nP.P.S. 2024/08/19 今天辟谣啦，说这次斯坦福分享并不是聊到一半才说是要公开的，而是一开始就是公开的。当然Eric要面对这么多人分享，其实跟录不录像也没什么关系，本来就应该当作公开分享来处理的。\n时间轴\n* 00:00:00 从斯坦福访谈开始\n* 00:03:40 Eric Schmidt 简介\n* 00:10:40 百万 Token 意味着什么？\n* 00:20:50 AI Agent 及其应用\n* 00:30:20 AI 能耗问题和数据中心建设\n* 00:41:20 NVIDIA 的 CUDA 优势\n* 00:54:20 工作与…",
+  "shownotes": [
+    { "time": "00:00:00", "seconds": 0, "text": "从斯坦福访谈开始" },
+    { "time": "00:03:40", "seconds": 220, "text": "Eric Schmidt 简介" },
+    { "time": "00:10:40", "seconds": 640, "text": "百万 Token 意味着什么？" },
+    { "time": "00:20:50", "seconds": 1250, "text": "AI Agent 及其应用" },
+    { "time": "00:30:20", "seconds": 1820, "text": "AI 能耗问题和数据中心建设" },
+    { "time": "00:41:20", "seconds": 2480, "text": "NVIDIA 的 CUDA 优势" },
+    { "time": "00:54:20", "seconds": 3260, "text": "工作与…" }
+  ],
+  "mindmap": "# Vol. 124 解密谷歌前CEO斯坦福访谈: AI未来与科技巨头的思考\n## 收听指南\n### 00:00:00 从斯坦福访谈开始\n### 00:03:40 Eric Schmidt 简介\n### 00:10:40 百万 Token 意味着什么？\n### 00:20:50 AI Agent 及其应用\n### 00:30:20 AI 能耗问题和数据中心建设\n### 00:41:20 NVIDIA 的 CUDA 优势\n### 00:54:20 工作与…",
+  "transcript": [],
+  "transcriptUrl": ""
+}
