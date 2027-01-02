@@ -52312,7 +52312,11 @@
       "title": "2026-12-31",
       "sleepMinutes": 187,
       "bedMinutes": 193,
-      "awakeCount": 0,
+      "lightRatio": 0.6062,
+      "deepRatio": 0.1969,
+      "remRatio": 0.1606,
+      "awakeRatio": 0.0363,
+      "awakeCount": 4,
       "notionUrl": "https://app.notion.com/p/2026-12-31-44786019c92c8170a7e6d81063dbce61"
     },
     {
@@ -52323,7 +52327,11 @@
       "title": "2026-12-30",
       "sleepMinutes": 393,
       "bedMinutes": 429,
-      "awakeCount": 0,
+      "lightRatio": 0.6326,
+      "deepRatio": 0.1233,
+      "remRatio": 0.1581,
+      "awakeRatio": 0.086,
+      "awakeCount": 12,
       "notionUrl": "https://app.notion.com/p/2026-12-30-44786019c92c81a1ba6ad97e23675b7e"
     },
     {
@@ -52334,7 +52342,11 @@
       "title": "2026-12-29",
       "sleepMinutes": 399,
       "bedMinutes": 429,
-      "awakeCount": 0,
+      "lightRatio": 0.733,
+      "deepRatio": 0.1007,
+      "remRatio": 0.0913,
+      "awakeRatio": 0.075,
+      "awakeCount": 13,
       "notionUrl": "https://app.notion.com/p/2026-12-29-44786019c92c815eb4b5eb957fd40e67"
     },
     {
@@ -52345,7 +52357,11 @@
       "title": "2026-12-28",
       "sleepMinutes": 309,
       "bedMinutes": 208,
-      "awakeCount": 0,
+      "lightRatio": 0.5123,
+      "deepRatio": 0.2562,
+      "remRatio": 0.133,
+      "awakeRatio": 0.0985,
+      "awakeCount": 3,
       "notionUrl": "https://app.notion.com/p/2026-12-28-44786019c92c8103815cf75b5d5732ec"
     },
     {
@@ -52356,7 +52372,11 @@
       "title": "2026-12-25",
       "sleepMinutes": 357,
       "bedMinutes": 367,
-      "awakeCount": 0,
+      "lightRatio": 0.6511,
+      "deepRatio": 0.1566,
+      "remRatio": 0.1621,
+      "awakeRatio": 0.0302,
+      "awakeCount": 6,
       "notionUrl": "https://app.notion.com/p/2026-12-25-44786019c92c81ebbde0cb02cf0e4784"
     },
     {
@@ -52367,7 +52387,11 @@
       "title": "2026-12-24",
       "sleepMinutes": 441,
       "bedMinutes": 460,
-      "awakeCount": 0,
+      "lightRatio": 0.6833,
+      "deepRatio": 0.0781,
+      "remRatio": 0.1952,
+      "awakeRatio": 0.0434,
+      "awakeCount": 12,
       "notionUrl": "https://app.notion.com/p/2026-12-24-44786019c92c816ab166e37b709033c3"
     },
     {
@@ -52378,7 +52402,11 @@
       "title": "2026-12-23",
       "sleepMinutes": 352,
       "bedMinutes": 355,
-      "awakeCount": 0,
+      "lightRatio": 0.6006,
+      "deepRatio": 0.17,
+      "remRatio": 0.2181,
+      "awakeRatio": 0.0113,
+      "awakeCount": 2,
       "notionUrl": "https://app.notion.com/p/2026-12-23-44786019c92c8142ae8ae3487e5f247f"
     },
     {
